@@ -1,5 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import AdminRoute from './auth/AdminRoute';
 import { useAuth } from './auth/AuthContext';
+import AdminLayout from './layouts/AdminLayout';
+import AdminHome from './pages/admin/AdminHome';
+import CrudPage from './pages/admin/CrudPage';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
 
@@ -33,6 +37,17 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminLayout />
+          </AdminRoute>
+        }
+      >
+        <Route index element={<AdminHome />} />
+        <Route path=":resourceKey" element={<CrudPage />} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

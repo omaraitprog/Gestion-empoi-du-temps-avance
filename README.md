@@ -1,6 +1,6 @@
 # Emplois du temps universitaires
 
-Monorepo : **backend Laravel (API pure)** et **frontend React** entièrement isolé dans `frontend/`.
+Monorepo : **backend Laravel (API)** et **frontend React** isolés.
 
 ```
 /
@@ -8,7 +8,7 @@ Monorepo : **backend Laravel (API pure)** et **frontend React** entièrement iso
 ├── frontend/    # React + Vite + Tailwind (SPA)
 ├── solver/      # Script Python OR-Tools
 ├── docs/        # Conception
-└── Data/        # Documents source
+└── Data/
 ```
 
 ## Prérequis
@@ -42,27 +42,56 @@ npm install
 py -3.12 -m pip install -r requirements.txt
 ```
 
-Compte démo : `admin@univ.local` / `password`
+## Comptes démo
+
+| E-mail | Mot de passe | Rôle |
+| --- | --- | --- |
+| `admin@univ.local` | `password` | admin (écriture) |
+| `directeur@univ.local` | `password` | directeur (lecture seule) |
 
 ## Lancer
 
-Terminal 1 — API :
-
 ```bash
+# Terminal 1
 cd backend
-php artisan serve
-```
+php artisan serve --host=127.0.0.1 --port=8000
 
-Terminal 2 — React :
-
-```bash
+# Terminal 2
 cd frontend
 npm run dev
 ```
 
-Ouvrir **http://localhost:5173** → connexion → tableau de bord protégé.
+Ouvrir **http://localhost:5173** → connexion → **Administration**.
 
-Le frontend proxyfie `/api`, `/sanctum`, `/login`, `/logout` vers `http://127.0.0.1:8000`.
+## Phase 1 — Données de base
+
+L’admin peut saisir une filière complète sans SQL :
+
+1. Année universitaire
+2. Faculté → Département → Filière → Niveaux → Groupes
+3. Semestre → Modules → Charges
+4. Salles, enseignants, étudiants, affectations
+5. Créneaux (seedés S1–S4) et jours bloqués
+
+### Import CSV
+
+- `POST /api/enseignants/import` — colonnes : `name,email,password,departement_id,max_creneaux_jour`
+- `POST /api/etudiants/import` — colonnes : `name,email,password,niveau_id,groupe_id`
+
+Bouton **Importer CSV** dans l’UI admin correspondante.
+
+### Rôles API
+
+- `admin` : CRUD complet
+- `directeur` : `GET` index/show uniquement
+- autres rôles : pas d’accès admin UI
+
+## Tests
+
+```bash
+cd backend
+php artisan test --filter=Api
+```
 
 ## Doc
 
