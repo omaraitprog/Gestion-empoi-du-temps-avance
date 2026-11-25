@@ -1,6 +1,6 @@
 # Emplois du temps universitaires
 
-Monorepo : **backend Laravel (API)** et **frontend React** isolés.
+Monorepo : **backend Laravel (API pure)** et **frontend React** entièrement isolé dans `frontend/`.
 
 ```
 /
