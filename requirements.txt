@@ -1,0 +1,2 @@
+# Python 3.9+ en 64 bits requis (OR-Tools n'existe pas en 32 bits)
+ortools>=9.10
