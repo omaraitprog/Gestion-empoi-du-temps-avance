@@ -1,68 +1,69 @@
 # Emplois du temps universitaires
 
-Application **Laravel + React (Inertia)** qui génère automatiquement les emplois du temps (cours, TD, TP, examens) sans conflit d’enseignant, de salle ou de groupe.
+Monorepo : **backend Laravel (API)** et **frontend React** isolés.
 
-Documentation de conception : [`docs/Conception - Emplois du temps universitaires.md`](docs/Conception%20-%20Emplois%20du%20temps%20universitaires.md)
-
-## Stack (phase 0)
-
-| Élément | Choix |
-| --- | --- |
-| Back-end | Laravel 12 + Sanctum |
-| Front-end | React + Vite + Inertia, Tailwind CSS |
-| Base | SQLite (par défaut) ou MySQL |
-| Queue | `database` |
-| Solveur | Python 3.9+ **64 bits** + OR-Tools (`solver/solver.py`) |
+```
+/
+├── backend/     # Laravel 12 + Sanctum (API REST)
+├── frontend/    # React + Vite + Tailwind (SPA)
+├── solver/      # Script Python OR-Tools
+├── docs/        # Conception
+└── Data/        # Documents source
+```
 
 ## Prérequis
 
-- PHP 8.2+, Composer, Node.js 18+
-- Python **64 bits** (OR-Tools n’existe pas en 32 bits)
-- Git
+- PHP 8.2+, Composer
+- Node.js 18+
+- Python **64 bits** (OR-Tools)
 
 ## Installation
 
+### Backend
+
 ```bash
+cd backend
 composer install
-copy .env.example .env   # Windows
+copy .env.example .env
 php artisan key:generate
-
-# Créer la base SQLite si besoin
-# New-Item database/database.sqlite -ItemType File
-
 php artisan migrate --seed
-npm install
-npm run build
+```
 
-# Solveur (avec le Python 64 bits)
+### Frontend
+
+```bash
+cd frontend
+npm install
+```
+
+### Solveur
+
+```bash
 py -3.12 -m pip install -r requirements.txt
 ```
 
-Compte de démo après `db:seed` :
+Compte démo : `admin@univ.local` / `password`
 
-- **E-mail** : `admin@univ.local`
-- **Mot de passe** : `password`
+## Lancer
 
-## Lancer en local
-
-```bash
-composer run dev
-```
-
-Puis ouvrir http://127.0.0.1:8000 → Connexion → Tableau de bord (page protégée).
-
-## Vérifier le solveur
+Terminal 1 — API :
 
 ```bash
-py -3.12 solver/solver.py storage/app/solver/input.json storage/app/solver/output.json
+cd backend
+php artisan serve
 ```
 
-## Plan de développement
+Terminal 2 — React :
 
-0. **Préparation** (cette phase) — dépôt, `.env`, base, Sanctum, Tailwind, Python/OR-Tools, login React
-1. Données de base (CRUD académique, salles, utilisateurs)
-2. Disponibilités enseignants
-3. Saisie manuelle + détection de conflits
-4. Génération automatique (OR-Tools)
-5. Examens et surveillants
-6. Publication, exports, finitions
+```bash
+cd frontend
+npm run dev
+```
+
+Ouvrir **http://localhost:5173** → connexion → tableau de bord protégé.
+
+Le frontend proxyfie `/api`, `/sanctum`, `/login`, `/logout` vers `http://127.0.0.1:8000`.
+
+## Doc
+
+[`docs/Conception - Emplois du temps universitaires.md`](docs/Conception%20-%20Emplois%20du%20temps%20universitaires.md)
