@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AcademicReferenceController;
 use App\Http\Controllers\Admin\ModuleController;
 use App\Http\Controllers\Admin\RoomController;
+use App\Http\Controllers\Admin\ScheduleGridController;
 use App\Http\Controllers\Admin\StaffAccountController;
 use App\Http\Controllers\Admin\StudentGroupController;
 use Illuminate\Http\Request;
@@ -22,4 +23,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('admin/references')->middleware('role:admin')->controller(StudentGroupController::class)->group(function () { Route::get('/groups', 'index'); Route::post('/groups', 'store'); Route::patch('/groups/{group}', 'update'); });
     Route::prefix('admin/references')->middleware('role:admin')->controller(ModuleController::class)->group(function () { Route::get('/modules', 'index'); Route::post('/modules', 'store'); Route::patch('/modules/{module}', 'update'); });
     Route::prefix('admin/references')->middleware('role:admin')->controller(RoomController::class)->group(function () { Route::get('/rooms', 'index'); Route::post('/rooms', 'store'); Route::patch('/rooms/{room}', 'update'); });
+    Route::prefix('admin/schedule-grids')->middleware('role:admin')->controller(ScheduleGridController::class)->group(function () { Route::get('/', 'index'); Route::post('/', 'store'); Route::put('/{scheduleGrid}', 'update'); });
 });
