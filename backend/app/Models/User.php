@@ -5,8 +5,10 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use InvalidArgumentException;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -23,7 +25,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role',
+        'active',
     ];
 
     /**
@@ -46,6 +48,65 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'active' => 'boolean',
+        ];
+    }
+
+    public function roles(): HasMany
+    {
+        return $this->hasMany(UserRole::class);
+    }
+
+    public function assignRole(string $role, ?int $departmentId = null): UserRole
+    {
+        if (! in_array($role, UserRole::ROLES, true)) {
+            throw new InvalidArgumentException('Rôle inconnu.');
+        }
+        if ($role === UserRole::COORDINATOR && $departmentId === null) {
+            throw new InvalidArgumentException('Un coordinateur doit être rattaché à un département.');
+        }
+        if (in_array($role, [UserRole::ADMIN, UserRole::STUDENT], true) && $departmentId !== null) {
+            throw new InvalidArgumentException('Ce rôle ne peut pas être limité à un département.');
+        }
+
+        return $this->roles()->firstOrCreate([
+            'role' => $role,
+            'department_id' => $departmentId,
+        ]);
+    }
+
+    public function hasRole(string $role, ?int $departmentId = null): bool
+    {
+        return $this->roles()->where('role', $role)
+            ->when($departmentId !== null, fn ($query) => $query->where('department_id', $departmentId))
+            ->when($role === UserRole::COORDINATOR && $departmentId === null, fn ($query) => $query->whereNotNull('department_id'))
+            ->exists();
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(UserRole::ADMIN);
+    }
+
+    /**
+     * Identité renvoyée au frontend. Aucun rôle n'est inventé.
+     *
+     * @return array<string, mixed>
+     */
+    public function toAuthArray(): array
+    {
+        $this->loadMissing('roles.department');
+
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'email' => $this->email,
+            'active' => $this->active,
+            'roles' => $this->roles->map(fn (UserRole $assignment) => [
+                'role' => $assignment->role,
+                'department_id' => $assignment->department_id,
+                'department_name' => $assignment->department?->name,
+            ])->values(),
         ];
     }
 }

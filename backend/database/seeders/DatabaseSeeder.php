@@ -2,28 +2,20 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
-     * Seed the application's database.
+     * Compte réservé au développement local. Jamais créé en production.
+     * Le rôle est attribué explicitement : aucun rôle par défaut en base.
      */
     public function run(): void
     {
-        User::query()->updateOrCreate(
-            ['email' => 'admin@univ.local'],
-            [
-                'name' => 'Administrateur',
-                'password' => Hash::make('password'),
-                'role' => 'admin',
-                'email_verified_at' => now(),
-            ]
-        );
+        if (! app()->environment('local')) {
+            return;
+        }
+
+        $this->call(DevelopmentAdminSeeder::class);
     }
 }

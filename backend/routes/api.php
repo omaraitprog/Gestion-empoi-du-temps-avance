@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
-        return $request->user();
+        return $request->user()->toAuthArray();
     });
 
     Route::get('/health', function () {
@@ -14,4 +14,12 @@ Route::middleware('auth:sanctum')->group(function () {
             'app' => config('app.name'),
         ]);
     });
+
+    Route::get('/admin/session', function () {
+        return response()->json(['ok' => true]);
+    })->middleware('role:admin');
+
+    Route::get('/coordinator/session', function () {
+        return response()->json(['ok' => true]);
+    })->middleware('role:coordinator');
 });
