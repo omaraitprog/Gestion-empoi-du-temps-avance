@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\StaffAccountController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -22,4 +23,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/coordinator/session', function () {
         return response()->json(['ok' => true]);
     })->middleware('role:coordinator');
+
+    Route::prefix('admin/staff')->middleware('role:admin')->controller(StaffAccountController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::patch('/{user}', 'update');
+    });
 });
