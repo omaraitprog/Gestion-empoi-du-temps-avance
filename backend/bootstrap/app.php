@@ -13,9 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
-
         $middleware->alias([
-            'role' => \App\Http\Middleware\EnsureRole::class,
+            'role' => \App\Http\Middleware\EnsureUserHasRole::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/').'/login');

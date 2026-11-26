@@ -1,3 +1,6 @@
+﻿OBSOLÈTE — remplacé par docs/DECISIONS.md
+> **OBSOLÈTE — 26 novembre 2026.** Copie source, hors suivi Git. La référence est `docs/DECISIONS.md`.
+
 # Conception - Emplois du temps universitaires
 
 Nov 25, 2026 · @Omar

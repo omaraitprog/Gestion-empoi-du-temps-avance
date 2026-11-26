@@ -9,11 +9,18 @@ import {
 } from 'react';
 import api from '../api/client';
 
+export type AssignedRole = {
+  role: 'admin' | 'coordinator' | 'teacher' | 'student';
+  department_id: number | null;
+  department_name: string | null;
+};
+
 export type User = {
   id: number;
   name: string;
   email: string;
-  role?: string;
+  active: boolean;
+  roles: AssignedRole[];
 };
 
 type AuthContextValue = {
