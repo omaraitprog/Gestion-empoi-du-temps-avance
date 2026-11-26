@@ -1,3 +1,7 @@
+OBSOLÈTE — remplacé par docs/DECISIONS.md
+
+> **OBSOLÈTE — 26 novembre 2026.** Ce document ne fait plus autorité. Il décrivait une génération automatique par solveur, des créneaux numérotés et 23 tables. La référence est [`DECISIONS.md`](../DECISIONS.md).
+
 # Conception - Emplois du temps universitaires
 
 Nov 25, 2026 · @Omar

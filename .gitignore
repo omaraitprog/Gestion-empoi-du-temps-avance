@@ -1,3 +1,6 @@
+# Documents source (conception obsolète, PDF). Hors dépôt.
+/Data/
+
 # OS / IDE
 *.log
 .DS_Store
@@ -37,3 +40,4 @@ backend/bootstrap/cache/*.php
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/tsconfig.tsbuildinfo
