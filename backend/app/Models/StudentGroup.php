@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudentGroup extends Model
 {
-    protected $fillable = ['annual_track_id', 'parent_id', 'name', 'kind', 'size', 'active'];
+    use HasPublicUlid;
+
+    protected $fillable = ['public_id', 'annual_track_id', 'parent_id', 'name', 'kind', 'size', 'active'];
 
     protected function casts(): array { return ['size' => 'integer', 'active' => 'boolean']; }
 

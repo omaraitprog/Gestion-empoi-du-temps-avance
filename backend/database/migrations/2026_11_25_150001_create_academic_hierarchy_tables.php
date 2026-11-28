@@ -55,7 +55,8 @@ return new class extends Migration
             $table->unique(['niveau_id', 'annee_universitaire_id', 'numero']);
         });
 
-        Schema::create('modules', function (Blueprint $table) {
+        // Table legacy (Ahmed) : ne pas entrer en collision avec modules (Sprint 1).
+        Schema::create('legacy_modules', function (Blueprint $table) {
             $table->id();
             $table->foreignId('semestre_id')->constrained('semestres')->cascadeOnDelete();
             $table->string('code');
@@ -67,7 +68,7 @@ return new class extends Migration
 
         Schema::create('module_charges', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('module_id')->constrained('modules')->cascadeOnDelete();
+            $table->foreignId('module_id')->constrained('legacy_modules')->cascadeOnDelete();
             $table->string('type', 16);
             $table->decimal('volume_total_h', 6, 2)->default(0);
             $table->decimal('heures_par_semaine', 5, 2)->default(0);
@@ -82,7 +83,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('module_charges');
-        Schema::dropIfExists('modules');
+        Schema::dropIfExists('legacy_modules');
         Schema::dropIfExists('semestres');
         Schema::dropIfExists('groupes');
         Schema::dropIfExists('niveaux');

@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 class Room extends Model
 {
-    protected $fillable = ['name', 'building', 'capacity', 'type', 'active'];
+    use HasPublicUlid;
+
+    protected $fillable = ['public_id', 'name', 'building', 'capacity', 'type', 'active'];
+
     protected function casts(): array { return ['capacity' => 'integer', 'active' => 'boolean']; }
 
     public function setNameAttribute(string $value): void

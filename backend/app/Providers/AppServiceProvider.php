@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Services\Student\OneTimeCodeAuthenticator;
+use App\Services\Student\StudentAuthenticator;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
@@ -12,7 +17,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(StudentAuthenticator::class, OneTimeCodeAuthenticator::class);
     }
 
     /**
@@ -21,5 +26,21 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        RateLimiter::for('public', function (Request $request) {
+            $max = app()->environment('testing') ? 30 : 60;
+
+            return Limit::perMinute($max)->by($request->ip());
+        });
+
+        RateLimiter::for('student-auth', function (Request $request) {
+            $email = strtolower((string) $request->input('email', ''));
+
+            return [
+                Limit::perMinute(10)->by($request->ip()),
+                Limit::perMinute(5)->by($email !== '' ? $email : $request->ip()),
+            ];
+        });
     }
 }
+

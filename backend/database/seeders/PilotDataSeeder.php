@@ -22,7 +22,9 @@ class PilotDataSeeder extends Seeder
         if (app()->environment('production')) {
             throw new \RuntimeException('Les données pilotes ne peuvent pas être chargées en production.');
         }
-        if (! app()->environment('local')) return;
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
 
         $departments = [
             'GBI' => Department::firstOrCreate(['name' => 'Génie Bio-Industriel']),

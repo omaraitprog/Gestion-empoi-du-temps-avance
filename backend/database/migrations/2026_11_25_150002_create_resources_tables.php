@@ -41,7 +41,7 @@ return new class extends Migration
         Schema::create('enseignant_modules', function (Blueprint $table) {
             $table->id();
             $table->foreignId('enseignant_id')->constrained('enseignants')->cascadeOnDelete();
-            $table->foreignId('module_id')->constrained('modules')->cascadeOnDelete();
+            $table->foreignId('module_id')->constrained('legacy_modules')->cascadeOnDelete();
             $table->string('type', 16);
             $table->foreignId('groupe_id')->nullable()->constrained('groupes')->nullOnDelete();
             $table->timestamps();

@@ -8,12 +8,33 @@ use App\Http\Controllers\Admin\ScheduleGridController;
 use App\Http\Controllers\Admin\StaffAccountController;
 use App\Http\Controllers\Admin\StudentGroupController;
 use App\Http\Controllers\CoordinatorReferenceController;
+use App\Http\Controllers\PublicApi\AnnouncementController as PublicAnnouncementController;
+use App\Http\Controllers\PublicApi\ExamPlanningController;
+use App\Http\Controllers\PublicApi\OfferingController;
+use App\Http\Controllers\PublicApi\OnlineLinkController;
+use App\Http\Controllers\PublicApi\PdfController;
+use App\Http\Controllers\PublicApi\TimetableController as PublicTimetableController;
+use App\Http\Controllers\Student\AuthController as StudentAuthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('public')->middleware('throttle:public')->group(function () {
+    Route::get('/offerings', [OfferingController::class, 'index']);
+    Route::get('/timetable', [PublicTimetableController::class, 'show']);
+    Route::get('/announcements', [PublicAnnouncementController::class, 'index']);
+    Route::get('/exams', [ExamPlanningController::class, 'index']);
+    Route::get('/pdf/{offering}/{version}', [PdfController::class, 'download']);
+});
+
+Route::prefix('student')->middleware(['web', 'throttle:student-auth'])->group(function () {
+    Route::post('/request-code', [StudentAuthController::class, 'requestCode']);
+    Route::post('/verify-code', [StudentAuthController::class, 'verifyCode']);
+});
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', fn (Request $request) => $request->user()->toAuthArray());
     Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => config('app.name')]));
+    Route::get('/announcements/{announcement}/online-link', [OnlineLinkController::class, 'show']);
     Route::get('/admin/session', fn () => response()->json(['ok' => true]))->middleware('role:admin');
     Route::get('/coordinator/session', fn () => response()->json(['ok' => true]))->middleware('role:coordinator');
     Route::get('/coordinator/references', [CoordinatorReferenceController::class, 'index'])->middleware('role:coordinator');
