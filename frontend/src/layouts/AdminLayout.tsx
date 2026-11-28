@@ -56,7 +56,7 @@ export default function AdminLayout() {
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between border-b border-slate-200 bg-white/80 px-4 py-3 backdrop-blur">
           <div className="text-sm text-slate-600">
-            {user?.name} · <span className="capitalize">{user?.role}</span>
+            {user?.name} · {user?.roles.map((r) => r.role).join(', ') || 'sans rôle'}
           </div>
           <button
             type="button"

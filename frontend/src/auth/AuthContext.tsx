@@ -8,6 +8,17 @@ import {
   type ReactNode,
 } from 'react';
 import api from '../api/client';
+import {
+  clearDemoStudentSession,
+  loadDemoStudentSession,
+  studentAuth,
+  type StudentSession,
+} from '../api/studentAuth';
+import {
+  clearDemoStaffSession,
+  loadDemoStaffSession,
+  tryDemoStaffLogin,
+} from '../api/staffAuth';
 
 export type AssignedRole = {
   role: 'admin' | 'coordinator' | 'teacher' | 'student';
@@ -21,12 +32,15 @@ export type User = {
   email: string;
   active: boolean;
   roles: AssignedRole[];
+  demo?: boolean;
 };
 
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithStudentCode: (email: string, code: string) => Promise<void>;
+  requestStudentCode: (email: string) => Promise<{ message: string; demo?: boolean }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -37,6 +51,17 @@ async function ensureCsrf() {
   await api.get('/sanctum/csrf-cookie');
 }
 
+function toUser(session: StudentSession | User): User {
+  return {
+    id: session.id,
+    name: session.name,
+    email: session.email,
+    active: session.active,
+    roles: session.roles,
+    demo: 'demo' in session ? session.demo : undefined,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,9 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const { data } = await api.get<User>('/api/user');
+      clearDemoStudentSession();
+      clearDemoStaffSession();
       setUser(data);
     } catch {
-      setUser(null);
+      const staff = loadDemoStaffSession();
+      const student = loadDemoStudentSession();
+      setUser(staff ? toUser(staff) : student ? toUser(student) : null);
     } finally {
       setLoading(false);
     }
@@ -58,22 +87,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      await ensureCsrf();
-      await api.post('/login', { email, password });
-      await refresh();
+      clearDemoStudentSession();
+      try {
+        await ensureCsrf();
+        await api.post('/login', { email, password });
+        clearDemoStaffSession();
+        await refresh();
+        return;
+      } catch (error) {
+        const demo = tryDemoStaffLogin(email, password);
+        if (demo) {
+          setUser(demo);
+          return;
+        }
+        throw error;
+      }
     },
     [refresh],
   );
 
+  const requestStudentCode = useCallback(async (email: string) => {
+    return studentAuth.requestCode(email);
+  }, []);
+
+  const loginWithStudentCode = useCallback(async (email: string, code: string) => {
+    clearDemoStaffSession();
+    const session = await studentAuth.verifyCode(email, code);
+    setUser(toUser(session));
+  }, []);
+
   const logout = useCallback(async () => {
-    await ensureCsrf();
-    await api.post('/logout');
+    clearDemoStudentSession();
+    clearDemoStaffSession();
+    try {
+      await ensureCsrf();
+      await api.post('/logout');
+    } catch {
+      // session démo ou API indisponible
+    }
     setUser(null);
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, logout, refresh }),
-    [user, loading, login, logout, refresh],
+    () => ({
+      user,
+      loading,
+      login,
+      loginWithStudentCode,
+      requestStudentCode,
+      logout,
+      refresh,
+    }),
+    [user, loading, login, loginWithStudentCode, requestStudentCode, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

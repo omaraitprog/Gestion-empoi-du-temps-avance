@@ -69,7 +69,7 @@ export default function AcademicReferencesPage() {
 
   return <main className="mx-auto min-h-screen max-w-6xl px-4 py-8 sm:px-6">
     <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
-      <div><Link to="/" className="text-sm font-medium text-sky-800 hover:underline">← Tableau de bord</Link><p className="mt-4 text-sm font-medium text-sky-700">Administration</p><h1 className="mt-1 text-3xl font-semibold text-slate-950">Référentiels académiques</h1><p className="mt-2 text-sm text-slate-600">Départements, filières, années universitaires et parcours annuels.</p></div>
+      <div><Link to="/app" className="text-sm font-medium text-sky-800 hover:underline">← Tableau de bord</Link><p className="mt-4 text-sm font-medium text-sky-700">Administration</p><h1 className="mt-1 text-3xl font-semibold text-slate-950">Référentiels académiques</h1><p className="mt-2 text-sm text-slate-600">Départements, filières, années universitaires et parcours annuels.</p></div>
     </header>
     {error && <p role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {references.isPending && <p className="text-slate-600">Chargement des référentiels…</p>}

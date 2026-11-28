@@ -1,16 +1,20 @@
 import { FormEvent, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { DEMO_ADMIN, DEMO_COORDINATOR, DEMO_TEACHER } from '../api/staffAuth';
 import { useAuth } from '../auth/AuthContext';
+import { primaryWorkspace } from '../lib/roles';
+import Button from '../components/ui/Button';
+import { Field, Input } from '../components/ui/Field';
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
-  const [email, setEmail] = useState('admin@univ.local');
-  const [password, setPassword] = useState('password');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!loading && user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={primaryWorkspace(user)} replace />;
   }
 
   async function onSubmit(e: FormEvent) {
@@ -27,64 +31,71 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white/90 p-8 shadow-sm backdrop-blur">
-        <p className="text-sm font-medium tracking-wide text-sky-700">
-          Emplois du temps
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Connexion</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Accédez à l’espace protégé (React ↔ Laravel API + Sanctum).
-        </p>
+    <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-24 top-10 h-72 w-72 rounded-full bg-[var(--color-sea)]/15 blur-3xl" />
+        <div className="absolute -right-16 bottom-0 h-80 w-80 rounded-full bg-[var(--color-coral)]/10 blur-3xl" />
+      </div>
 
-        <form className="mt-8 space-y-4" onSubmit={onSubmit}>
-          <div>
-            <label htmlFor="email" className="mb-1 block text-sm text-slate-700">
-              Adresse e-mail
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none ring-sky-500 focus:ring-2"
-              required
-            />
-          </div>
+      <div className="relative w-full max-w-md">
+        <Link to="/calendrier" className="mb-6 inline-block text-sm text-[var(--color-sea-deep)] hover:underline">
+          ← Emplois du temps publics
+        </Link>
+        <div className="surface-elevated rounded-3xl p-8">
+          <p className="font-display text-2xl font-semibold text-[var(--color-ink)]">EST Agadir</p>
+          <h1 className="mt-2 text-xl font-semibold text-[var(--color-ink-soft)]">Connexion personnel</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Enseignants, coordinateurs et administrateurs. Mot de passe local provisoire (hypothèse H7) —
+            jamais le mot de passe de l’école.
+          </p>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-1 block text-sm text-slate-700"
-            >
-              Mot de passe
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none ring-sky-500 focus:ring-2"
-              required
-            />
-          </div>
+          <form className="mt-8 space-y-4" onSubmit={onSubmit}>
+            <Field label="Adresse e-mail" hint="Domaine personnel : @uiz.ac.ma">
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="prenom.nom@uiz.ac.ma"
+                required
+              />
+            </Field>
+            <Field label="Mot de passe">
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </Field>
+            {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+            <Button type="submit" disabled={submitting} className="w-full">
+              {submitting ? 'Connexion…' : 'Se connecter'}
+            </Button>
+          </form>
 
-          {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
+          <div className="mt-5 space-y-1 rounded-xl border border-dashed border-[var(--color-line)] bg-white/70 px-3 py-2 text-xs text-slate-500">
+            <p>
+              Démo admin : <strong>{DEMO_ADMIN.email}</strong> / <strong>{DEMO_ADMIN.password}</strong>
             </p>
-          )}
+            <p>
+              Démo coordinateur : <strong>{DEMO_COORDINATOR.email}</strong> / <strong>{DEMO_COORDINATOR.password}</strong>
+            </p>
+            <p>
+              Démo enseignant : <strong>{DEMO_TEACHER.email}</strong> / <strong>{DEMO_TEACHER.password}</strong>
+            </p>
+          </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-sky-800 disabled:opacity-60"
-          >
-            {submitting ? 'Connexion…' : 'Se connecter'}
-          </button>
-        </form>
+          <p className="mt-6 text-center text-sm text-slate-500">
+            Étudiant ?{' '}
+            <Link to="/connexion-etudiant" className="font-medium text-[var(--color-sea-deep)] hover:underline">
+              Connexion par code
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );
