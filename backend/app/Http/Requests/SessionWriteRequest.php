@@ -51,6 +51,10 @@ class SessionWriteRequest extends FormRequest
             if (is_string($start) && is_string($end) && $end <= $start) {
                 $validator->errors()->add('end_time', 'L’heure de fin doit être postérieure à l’heure de début.');
             }
+            if (in_array($this->input('category'), [TimetableSession::CATEGORY_DS, TimetableSession::CATEGORY_RETAKE], true)
+                && $this->input('kind') !== TimetableSession::KIND_ONE_OFF) {
+                $validator->errors()->add('kind', 'Une séance de DS ou de rattrapage doit être ponctuelle.');
+            }
         }];
     }
 }

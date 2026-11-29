@@ -17,6 +17,8 @@ use App\Http\Controllers\PublicApi\TimetableController as PublicTimetableControl
 use App\Http\Controllers\Student\AuthController as StudentAuthController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\VersionWorkflowController;
+use App\Http\Controllers\AnnouncementWorkflowController;
+use App\Http\Controllers\CalendarPeriodController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +39,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', fn (Request $request) => $request->user()->toAuthArray());
     Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => config('app.name')]));
     Route::get('/announcements/{announcement}/online-link', [OnlineLinkController::class, 'show']);
+    Route::get('/announcements', [AnnouncementWorkflowController::class, 'index'])
+        ->middleware('role:teacher,coordinator,admin');
+    Route::post('/announcements', [AnnouncementWorkflowController::class, 'store'])
+        ->middleware('role:teacher');
+    Route::post('/announcements/{announcement}/validate', [AnnouncementWorkflowController::class, 'validateAnnouncement'])
+        ->middleware('role:coordinator,admin');
+    Route::post('/announcements/{announcement}/reject', [AnnouncementWorkflowController::class, 'reject'])
+        ->middleware('role:coordinator,admin');
     Route::prefix('sessions')->middleware('role:coordinator,admin')->controller(SessionController::class)->group(function () {
         Route::post('/check', 'check');
         Route::post('/', 'store');
@@ -48,6 +58,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{version}/submit', 'submit');
         Route::post('/{version}/publish', 'publish');
         Route::post('/{version}/reject', 'reject');
+    });
+    Route::prefix('calendar-periods')->middleware('role:coordinator,admin')->controller(CalendarPeriodController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::patch('/{calendarPeriod}', 'update');
+        Route::delete('/{calendarPeriod}', 'destroy');
     });
     Route::prefix('teacher-unavailabilities')->group(function () {
         Route::get('/', [\App\Http\Controllers\TeacherUnavailabilityController::class, 'index'])

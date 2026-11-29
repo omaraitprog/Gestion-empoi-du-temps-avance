@@ -17,30 +17,39 @@ class ExamPlanningController extends Controller
             'offering' => ['nullable', 'string'],
         ]);
 
-        $periods = CalendarPeriod::query()
-            ->whereIn('type', [CalendarPeriod::TYPE_DS, CalendarPeriod::TYPE_RETAKE])
-            ->orderBy('start_date')
-            ->get()
-            ->map(fn (CalendarPeriod $period) => [
+        $track = null;
+        if (! empty($validated['offering'])) {
+            $track = AnnualTrack::query()->with('program')->where('public_id', $validated['offering'])->first();
+            if (! $track) {
+                return response()->json(['message' => 'Parcours introuvable.'], 404);
+            }
+        }
+
+        $periodsQuery = CalendarPeriod::query()
+            ->whereIn('type', [CalendarPeriod::TYPE_DS, CalendarPeriod::TYPE_RETAKE, CalendarPeriod::TYPE_DEFENSE])
+            ->with('department')
+            ->orderBy('start_date');
+        if ($track) {
+            $periodsQuery->where(fn ($query) => $query->whereNull('department_id')->orWhere('department_id', $track->program->department_id));
+        }
+        $periods = $periodsQuery->get()->map(fn (CalendarPeriod $period) => [
                 'id' => $period->public_id,
                 'type' => $period->type,
                 'label' => $period->label,
                 'start_date' => $period->start_date->toDateString(),
                 'end_date' => $period->end_date->toDateString(),
+                'department' => $period->department?->name,
             ]);
 
         $sessionsQuery = TimetableSession::query()
             ->whereIn('category', [TimetableSession::CATEGORY_DS, TimetableSession::CATEGORY_RETAKE])
+            ->where('kind', TimetableSession::KIND_ONE_OFF)
             ->whereHas('version', fn ($q) => $q->where('status', 'published'))
             ->with(['module', 'room', 'teachers', 'groups', 'version.annualTrack.program'])
             ->orderBy('event_date')
             ->orderBy('start_time');
 
         if (! empty($validated['offering'])) {
-            $track = AnnualTrack::query()->where('public_id', $validated['offering'])->first();
-            if (! $track) {
-                return response()->json(['message' => 'Parcours introuvable.'], 404);
-            }
             $sessionsQuery->whereHas('version', fn ($q) => $q->where('annual_track_id', $track->id));
         }
 

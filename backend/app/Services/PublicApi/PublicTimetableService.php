@@ -151,6 +151,11 @@ class PublicTimetableService
         Cache::flush();
     }
 
+    public static function invalidateCalendarPeriods(): void
+    {
+        Cache::flush();
+    }
+
     /**
      * Include published owner versions whose sessions are linked to the requested track.
      * Teacher and room searches also span all published versions containing that resource.
