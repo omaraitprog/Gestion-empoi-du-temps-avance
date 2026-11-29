@@ -24,11 +24,20 @@ class OccurrenceExpander
             'annualTrack.program',
         ]);
 
+        return $this->expandSessions($version->sessions, $from, $to, $groupUlid, $teacherUlid, $roomUlid);
+    }
+
+    /**
+     * @param  Collection<int, TimetableSession>  $sessions
+     * @return list<array<string, mixed>>
+     */
+    public function expandSessions(Collection $sessions, Carbon $from, Carbon $to, ?string $groupUlid = null, ?string $teacherUlid = null, ?string $roomUlid = null): array
+    {
         $suspensionDates = $this->suspensionDates($from, $to);
         $occurrences = [];
         $seen = [];
 
-        foreach ($version->sessions as $session) {
+        foreach ($sessions as $session) {
             if ($groupUlid && ! $session->groups->contains(fn ($g) => $g->public_id === $groupUlid)) {
                 continue;
             }

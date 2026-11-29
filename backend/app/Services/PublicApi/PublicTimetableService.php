@@ -75,19 +75,31 @@ class PublicTimetableService
         }
 
         [$version, $filters] = $this->resolveVersion($offering, $group, $teacher, $room);
+        $versions = $this->versionsToExpand($version, $filters);
+        $sourceSignature = $versions
+            ->sortBy('id')
+            ->map(fn (TimetableVersion $source) => $source->public_id.':'.$source->updated_at?->getTimestamp())
+            ->implode('|');
         $cacheKey = sprintf(
-            'public.timetable.%s.%s.%s.%s.%s.%s',
+            'public.timetable.%s.%s.%s.%s.%s.%s.%s',
             $version->public_id,
             $fromDate->toDateString(),
             $toDate->toDateString(),
             $filters['group'] ?? '-',
             $filters['teacher'] ?? '-',
             $filters['room'] ?? '-',
+            sha1($sourceSignature),
         );
 
-        return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($version, $fromDate, $toDate, $filters) {
-            $occurrences = $this->expander->expand(
-                $version,
+        return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($version, $versions, $fromDate, $toDate, $filters) {
+            $sessions = $versions->flatMap(function (TimetableVersion $ownerVersion) {
+                $ownerVersion->sessions->each(fn ($session) => $session->setRelation('version', $ownerVersion));
+
+                return $ownerVersion->sessions;
+            })->unique('id')->values();
+
+            $occurrences = $this->expander->expandSessions(
+                $sessions,
                 $fromDate,
                 $toDate,
                 $filters['group'] ?? null,
@@ -140,11 +152,39 @@ class PublicTimetableService
     }
 
     /**
+     * Include published owner versions whose sessions are linked to the requested track.
+     * Teacher and room searches also span all published versions containing that resource.
+     *
+     * @param  array{offering: string|null, group: string|null, teacher: string|null, room: string|null}  $filters
+     * @return \Illuminate\Support\Collection<int, TimetableVersion>
+     */
+    private function versionsToExpand(TimetableVersion $version, array $filters): \Illuminate\Support\Collection
+    {
+        $version->loadMissing('annualTrack');
+        $query = TimetableVersion::query()
+            ->where('status', TimetableVersion::STATUS_PUBLISHED)
+            ->where('id', '!=', $version->id)
+            ->with(['sessions.module', 'sessions.room', 'sessions.groups', 'sessions.teachers', 'sessions.version.annualTrack.program']);
+
+        if ($filters['offering'] !== null || $filters['group'] !== null) {
+            $query->whereHas('sessions.groups', fn ($groups) => $groups->where('student_groups.annual_track_id', $version->annual_track_id));
+        } elseif ($filters['teacher'] !== null) {
+            $query->whereHas('sessions.teachers', fn ($teachers) => $teachers->where('users.public_id', $filters['teacher']));
+        } elseif ($filters['room'] !== null) {
+            $room = Room::query()->where('public_id', $filters['room'])->first();
+            $query->whereHas('sessions', fn ($sessions) => $sessions->where('room_id', $room?->id));
+        }
+
+        return collect([$version])->concat($query->get())->values();
+    }
+
+    /**
      * @return array{0: TimetableVersion, 1: array<string, string|null>}
      */
     private function resolveVersion(?string $offering, ?string $group, ?string $teacher, ?string $room): array
     {
         $filters = [
+            'offering' => $offering,
             'group' => $group,
             'teacher' => $teacher,
             'room' => $room,

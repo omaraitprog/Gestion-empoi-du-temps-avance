@@ -59,6 +59,11 @@ class User extends Authenticatable
         return $this->hasMany(UserRole::class);
     }
 
+    public function teacherUnavailabilities(): HasMany
+    {
+        return $this->hasMany(TeacherUnavailability::class);
+    }
+
     public function assignRole(string $role, ?int $departmentId = null): UserRole
     {
         if (! in_array($role, UserRole::ROLES, true)) {

@@ -11,9 +11,12 @@ class EnsureUserHasRole
     /**
      * @param  Closure(Request): Response  $next
      */
-    public function handle(Request $request, Closure $next, string $roles): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        $allowed = array_values(array_filter(explode(',', $roles)));
+        $allowed = array_values(array_filter(array_merge(...array_map(
+            static fn (string $role): array => explode(',', $role),
+            $roles
+        ))));
         $user = $request->user();
 
         if ($user === null || ! $user->active || ! $user->roles()->whereIn('role', $allowed)

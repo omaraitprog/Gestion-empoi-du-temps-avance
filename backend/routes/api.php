@@ -15,6 +15,8 @@ use App\Http\Controllers\PublicApi\OnlineLinkController;
 use App\Http\Controllers\PublicApi\PdfController;
 use App\Http\Controllers\PublicApi\TimetableController as PublicTimetableController;
 use App\Http\Controllers\Student\AuthController as StudentAuthController;
+use App\Http\Controllers\SessionController;
+use App\Http\Controllers\VersionWorkflowController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +37,30 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', fn (Request $request) => $request->user()->toAuthArray());
     Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => config('app.name')]));
     Route::get('/announcements/{announcement}/online-link', [OnlineLinkController::class, 'show']);
+    Route::prefix('sessions')->middleware('role:coordinator,admin')->controller(SessionController::class)->group(function () {
+        Route::post('/check', 'check');
+        Route::post('/', 'store');
+        Route::patch('/{session}', 'update');
+        Route::delete('/{session}', 'destroy');
+    });
+    Route::prefix('versions')->middleware('role:coordinator,admin')->controller(VersionWorkflowController::class)->group(function () {
+        Route::post('/', 'store');
+        Route::post('/{version}/submit', 'submit');
+        Route::post('/{version}/publish', 'publish');
+        Route::post('/{version}/reject', 'reject');
+    });
+    Route::prefix('teacher-unavailabilities')->group(function () {
+        Route::get('/', [\App\Http\Controllers\TeacherUnavailabilityController::class, 'index'])
+            ->middleware('role:teacher,coordinator,admin');
+        Route::post('/', [\App\Http\Controllers\TeacherUnavailabilityController::class, 'store'])
+            ->middleware('role:teacher');
+        Route::put('/{teacherUnavailability}', [\App\Http\Controllers\TeacherUnavailabilityController::class, 'update'])
+            ->middleware('role:teacher');
+        Route::patch('/{teacherUnavailability}', [\App\Http\Controllers\TeacherUnavailabilityController::class, 'update'])
+            ->middleware('role:teacher');
+        Route::delete('/{teacherUnavailability}', [\App\Http\Controllers\TeacherUnavailabilityController::class, 'destroy'])
+            ->middleware('role:teacher');
+    });
     Route::get('/admin/session', fn () => response()->json(['ok' => true]))->middleware('role:admin');
     Route::get('/coordinator/session', fn () => response()->json(['ok' => true]))->middleware('role:coordinator');
     Route::get('/coordinator/references', [CoordinatorReferenceController::class, 'index'])->middleware('role:coordinator');

@@ -53,6 +53,11 @@ class TimetableVersion extends Model
         return $this->hasMany(TimetableSession::class);
     }
 
+    public function transitions(): HasMany
+    {
+        return $this->hasMany(TimetableVersionTransition::class, 'timetable_version_id')->orderBy('created_at')->orderBy('id');
+    }
+
     public function isPublished(): bool
     {
         return $this->status === self::STATUS_PUBLISHED;

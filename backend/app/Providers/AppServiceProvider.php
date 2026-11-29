@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Scheduling\DatabaseEffectiveSessionProvider;
+use App\Scheduling\EffectiveSessionProvider;
 use App\Services\Student\OneTimeCodeAuthenticator;
 use App\Services\Student\StudentAuthenticator;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -18,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(StudentAuthenticator::class, OneTimeCodeAuthenticator::class);
+        $this->app->bind(EffectiveSessionProvider::class, DatabaseEffectiveSessionProvider::class);
     }
 
     /**
