@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('actor_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->text('reason')->nullable();
             $table->timestamps();
-            $table->index(['timetable_version_id', 'created_at']);
+            $table->index(['timetable_version_id', 'created_at'], 'tv_transitions_version_created_idx');
         });
     }
 

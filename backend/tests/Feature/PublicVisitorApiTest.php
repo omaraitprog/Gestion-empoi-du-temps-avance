@@ -191,12 +191,18 @@ class PublicVisitorApiTest extends TestCase
         $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '000000'])
             ->assertUnprocessable();
 
-        $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '654321'])
+        $verify = $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '654321'])
             ->assertOk()
-            ->assertJsonPath('data.email', 'alice@edu.uiz.ac.ma');
+            ->assertJsonPath('data.email', 'alice@edu.uiz.ac.ma')
+            ->assertJsonStructure(['token', 'token_type', 'data']);
 
         $this->assertAuthenticated();
         $this->assertTrue(User::query()->where('email', 'alice@edu.uiz.ac.ma')->first()->hasRole(UserRole::STUDENT));
+
+        $this->withToken($verify->json('token'))
+            ->getJson('/api/user')
+            ->assertOk()
+            ->assertJsonPath('email', 'alice@edu.uiz.ac.ma');
 
         $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '654321'])
             ->assertUnprocessable();

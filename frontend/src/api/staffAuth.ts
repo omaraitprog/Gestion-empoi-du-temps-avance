@@ -50,13 +50,13 @@ export function tryDemoStaffLogin(email: string, password: string): User | null 
   const normalized = email.trim().toLowerCase();
   const match = demoAccounts.find((account) => account.email === normalized && account.password === password);
   if (!match) return null;
-  sessionStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(match.user));
+  localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(match.user));
   return match.user;
 }
 
 export function loadDemoStaffSession(): User | null {
   try {
-    const raw = sessionStorage.getItem(DEMO_STORAGE_KEY);
+    const raw = localStorage.getItem(DEMO_STORAGE_KEY) ?? sessionStorage.getItem(DEMO_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as User) : null;
   } catch {
     return null;
@@ -64,5 +64,6 @@ export function loadDemoStaffSession(): User | null {
 }
 
 export function clearDemoStaffSession() {
+  localStorage.removeItem(DEMO_STORAGE_KEY);
   sessionStorage.removeItem(DEMO_STORAGE_KEY);
 }

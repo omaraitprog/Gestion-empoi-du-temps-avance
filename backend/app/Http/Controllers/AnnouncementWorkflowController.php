@@ -199,7 +199,10 @@ class AnnouncementWorkflowController extends Controller
     /** @return array<string, mixed> */
     private function serialize(Announcement $announcement): array
     {
-        $announcement->loadMissing(['author', 'annualTrack.program', 'room', 'validator', 'session']);
+        $announcement->loadMissing([
+            'author', 'annualTrack.program', 'room', 'validator',
+            'session.groups.annualTrack.program',
+        ]);
 
         return [
             'id' => $announcement->public_id,
@@ -216,6 +219,7 @@ class AnnouncementWorkflowController extends Controller
             'validated_by' => $announcement->validator?->name,
             'validated_at' => $announcement->validated_at?->toISOString(),
             'rejection_reason' => $announcement->rejection_reason,
+            'inter_department' => $this->isCrossDepartment($announcement),
             // Never return online_url here; the student-only endpoint owns that field.
         ];
     }

@@ -19,6 +19,7 @@ import {
   loadDemoStaffSession,
   tryDemoStaffLogin,
 } from '../api/staffAuth';
+import { clearAuthToken, getAuthToken, setAuthToken } from '../api/token';
 
 export type AssignedRole = {
   role: 'admin' | 'coordinator' | 'teacher' | 'student';
@@ -68,11 +69,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
+      if (!getAuthToken()) {
+        throw new Error('no-token');
+      }
       const { data } = await api.get<User>('/api/user');
       clearDemoStudentSession();
       clearDemoStaffSession();
       setUser(data);
     } catch {
+      clearAuthToken();
       const staff = loadDemoStaffSession();
       const student = loadDemoStudentSession();
       setUser(staff ? toUser(staff) : student ? toUser(student) : null);
@@ -90,20 +95,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearDemoStudentSession();
       try {
         await ensureCsrf();
-        await api.post('/login', { email, password });
+        const { data } = await api.post<{ token: string; user: User }>('/login', { email, password });
+        setAuthToken(data.token);
         clearDemoStaffSession();
-        await refresh();
+        setUser(data.user);
         return;
       } catch (error) {
         const demo = tryDemoStaffLogin(email, password);
         if (demo) {
+          clearAuthToken();
           setUser(demo);
           return;
         }
         throw error;
       }
     },
-    [refresh],
+    [],
   );
 
   const requestStudentCode = useCallback(async (email: string) => {
@@ -120,11 +127,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearDemoStudentSession();
     clearDemoStaffSession();
     try {
-      await ensureCsrf();
-      await api.post('/logout');
+      if (getAuthToken()) {
+        await api.post('/logout');
+      }
     } catch {
       // session démo ou API indisponible
     }
+    clearAuthToken();
     setUser(null);
   }, []);
 

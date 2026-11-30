@@ -1,46 +1,71 @@
 import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasRole } from '../../lib/roles';
-import { departmentAnnouncements, type QueueAnnouncement } from '../../lib/coordinatorScope';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Field, Textarea } from '../../components/ui/Field';
-import { announcementTypeLabels, demoAnnouncements } from '../../data/demo';
+import { announcementTypeLabels } from '../../data/demo';
+
+type ApiAnnouncement = {
+  id: string;
+  type: keyof typeof announcementTypeLabels;
+  body: string;
+  occurrence_date: string;
+  status: 'proposed' | 'validated' | 'rejected';
+  program: string;
+  author: { id: string; name: string };
+  inter_department?: boolean;
+};
+
+function apiError(error: unknown, fallback: string) {
+  const data = (error as { response?: { data?: { message?: string } } }).response?.data;
+  return data?.message ?? fallback;
+}
 
 export default function AnnouncementsQueuePage() {
   const { user } = useAuth();
+  const client = useQueryClient();
   const isAdmin = hasRole(user, 'admin');
   const isCoordinator = hasRole(user, 'coordinator') && !isAdmin;
-
-  const initial = useMemo(
-    () => (isAdmin ? (demoAnnouncements as QueueAnnouncement[]) : departmentAnnouncements(user)),
-    [isAdmin, user],
-  );
-  const [items, setItems] = useState<QueueAnnouncement[]>(initial);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  const pending = items.filter((i) => i.status === 'proposed');
+  const query = useQuery({
+    queryKey: ['announcements-queue'],
+    queryFn: async () =>
+      (await api.get<{ data: ApiAnnouncement[] }>('/api/announcements?status=proposed')).data.data,
+  });
 
-  function canValidate(item: QueueAnnouncement) {
+  const validate = useMutation({
+    mutationFn: (id: string) => api.post(`/api/announcements/${id}/validate`),
+    onSuccess: async () => {
+      setError(null);
+      await client.invalidateQueries({ queryKey: ['announcements-queue'] });
+    },
+    onError: (err) => setError(apiError(err, 'Validation impossible.')),
+  });
+
+  const reject = useMutation({
+    mutationFn: ({ id, comment }: { id: string; comment: string }) =>
+      api.post(`/api/announcements/${id}/reject`, { rejection_reason: comment }),
+    onSuccess: async () => {
+      setError(null);
+      setRejectId(null);
+      setReason('');
+      await client.invalidateQueries({ queryKey: ['announcements-queue'] });
+    },
+    onError: (err) => setError(apiError(err, 'Refus impossible.')),
+  });
+
+  const pending = useMemo(() => query.data ?? [], [query.data]);
+
+  function canValidate(item: ApiAnnouncement) {
     if (isAdmin) return true;
-    if (item.interDepartment) return false;
+    if (item.inter_department) return false;
     return true;
-  }
-
-  function validate(id: string) {
-    const item = items.find((i) => i.id === id);
-    if (!item || !canValidate(item)) return;
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, status: 'validated' as const } : i)));
-  }
-
-  function reject() {
-    if (!rejectId || !reason) return;
-    const item = items.find((i) => i.id === rejectId);
-    if (!item || !canValidate(item)) return;
-    setItems((prev) => prev.map((i) => (i.id === rejectId ? { ...i, status: 'rejected' as const } : i)));
-    setRejectId(null);
-    setReason('');
   }
 
   return (
@@ -58,8 +83,19 @@ export default function AnnouncementsQueuePage() {
             : ''}
       </p>
 
+      {error && (
+        <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+          {error}
+        </p>
+      )}
+      {query.isError && (
+        <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+          Impossible de charger la file d’avis.
+        </p>
+      )}
+
       <ul className="mt-6 space-y-3">
-        {pending.length === 0 && (
+        {pending.length === 0 && !query.isLoading && (
           <li className="rounded-2xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center text-sm text-slate-500">
             Aucun avis à traiter.
           </li>
@@ -71,17 +107,21 @@ export default function AnnouncementsQueuePage() {
               <div className="flex flex-wrap gap-2">
                 <Badge tone="warn">Proposé</Badge>
                 <Badge tone="sea">{announcementTypeLabels[item.type]}</Badge>
-                {item.interDepartment && <Badge tone="danger">Inter-départements</Badge>}
+                {item.inter_department && <Badge tone="danger">Inter-départements</Badge>}
               </div>
               <p className="mt-3">{item.body}</p>
               <p className="mt-2 text-sm text-slate-500">
-                {item.teacher} · {item.program} · {item.occurrenceDate}
+                {item.author.name} · {item.program} · {item.occurrence_date}
               </p>
 
               {allowed ? (
                 <div className="mt-4 flex gap-2">
-                  <Button type="button" onClick={() => validate(item.id)}>Valider</Button>
-                  <Button type="button" variant="danger" onClick={() => setRejectId(item.id)}>Refuser</Button>
+                  <Button type="button" disabled={validate.isPending} onClick={() => validate.mutate(item.id)}>
+                    Valider
+                  </Button>
+                  <Button type="button" variant="danger" onClick={() => setRejectId(item.id)}>
+                    Refuser
+                  </Button>
                 </div>
               ) : (
                 <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
@@ -103,8 +143,17 @@ export default function AnnouncementsQueuePage() {
               </Field>
             </div>
             <div className="mt-5 flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setRejectId(null)}>Annuler</Button>
-              <Button type="button" variant="danger" onClick={reject} disabled={!reason}>Confirmer</Button>
+              <Button type="button" variant="secondary" onClick={() => setRejectId(null)}>
+                Annuler
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                disabled={!reason || reject.isPending}
+                onClick={() => reject.mutate({ id: rejectId, comment: reason })}
+              >
+                Confirmer
+              </Button>
             </div>
           </div>
         </div>

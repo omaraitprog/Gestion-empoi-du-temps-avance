@@ -1,4 +1,5 @@
 import api from './client';
+import { clearAuthToken, setAuthToken } from './token';
 
 export const STUDENT_EMAIL_DOMAIN = '@edu.uiz.ac.ma';
 export const DEMO_STUDENT_CODE = '123456';
@@ -48,9 +49,17 @@ const apiAuthenticator: StudentAuthenticator = {
   },
   async verifyCode(email, code) {
     await ensureCsrf();
-    await api.post('/api/student/verify-code', { email, code });
-    const { data } = await api.get<Omit<StudentSession, 'demo'>>('/api/user');
-    return { ...data, demo: false, active: true as const, roles: data.roles as StudentSession['roles'] };
+    const { data } = await api.post<{
+      token: string;
+      data: Omit<StudentSession, 'demo'>;
+    }>('/api/student/verify-code', { email, code });
+    setAuthToken(data.token);
+    return {
+      ...data.data,
+      demo: false,
+      active: true as const,
+      roles: data.data.roles as StudentSession['roles'],
+    };
   },
 };
 
@@ -86,7 +95,8 @@ const demoAuthenticator: StudentAuthenticator = {
       roles: [{ role: 'student', department_id: null, department_name: null }],
       demo: true,
     };
-    sessionStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(session));
+    clearAuthToken();
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(session));
     return session;
   },
 };
@@ -132,7 +142,7 @@ export const studentAuth: StudentAuthenticator = {
 
 export function loadDemoStudentSession(): StudentSession | null {
   try {
-    const raw = sessionStorage.getItem(DEMO_STORAGE_KEY);
+    const raw = localStorage.getItem(DEMO_STORAGE_KEY) ?? sessionStorage.getItem(DEMO_STORAGE_KEY);
     if (!raw) return null;
     return JSON.parse(raw) as StudentSession;
   } catch {
@@ -141,5 +151,6 @@ export function loadDemoStudentSession(): StudentSession | null {
 }
 
 export function clearDemoStudentSession() {
+  localStorage.removeItem(DEMO_STORAGE_KEY);
   sessionStorage.removeItem(DEMO_STORAGE_KEY);
 }

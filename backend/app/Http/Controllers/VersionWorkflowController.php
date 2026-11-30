@@ -25,6 +25,64 @@ class VersionWorkflowController extends Controller
 {
     public function __construct(private readonly ConflictDetector $conflictDetector) {}
 
+    public function index(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'annual_track_id' => ['nullable', 'string', 'exists:annual_tracks,public_id'],
+            'status' => ['nullable', 'in:draft,submitted,published,archived'],
+        ]);
+
+        $actor = $request->user();
+        $query = TimetableVersion::query()
+            ->with(['annualTrack.program', 'creator', 'transitions.actor'])
+            ->orderByDesc('number')
+            ->orderByDesc('id');
+
+        if (! empty($data['annual_track_id'])) {
+            $track = AnnualTrack::query()->with('program')->where('public_id', $data['annual_track_id'])->firstOrFail();
+            $this->authorizeTrack($actor, $track);
+            $query->where('annual_track_id', $track->id);
+        } elseif (! $actor->isAdmin()) {
+            $departmentIds = $actor->roles()->where('role', UserRole::COORDINATOR)->pluck('department_id');
+            $query->whereHas('annualTrack.program', fn ($programs) => $programs->whereIn('department_id', $departmentIds));
+        }
+
+        if (! empty($data['status'])) {
+            $query->where('status', $data['status']);
+        }
+
+        return response()->json([
+            'data' => $query->get()->map(fn (TimetableVersion $version) => $this->serialize($version))->values(),
+        ]);
+    }
+
+    public function show(Request $request, string $version): JsonResponse
+    {
+        $item = TimetableVersion::query()
+            ->with(['annualTrack.program', 'creator', 'transitions.actor', 'sessions.module', 'sessions.room', 'sessions.groups', 'sessions.teachers'])
+            ->where('public_id', $version)
+            ->firstOrFail();
+        $this->authorizeTrack($request->user(), $item->annualTrack);
+
+        $payload = $this->serialize($item);
+        $payload['sessions'] = $item->sessions->map(fn (TimetableSession $session) => [
+            'id' => $session->public_id,
+            'type' => $session->type,
+            'category' => $session->category,
+            'kind' => $session->kind,
+            'day_of_week' => $session->day_of_week,
+            'event_date' => $session->event_date?->toDateString(),
+            'start_time' => substr((string) $session->start_time, 0, 5),
+            'end_time' => substr((string) $session->end_time, 0, 5),
+            'module' => $session->module?->title,
+            'room' => $session->room?->name,
+            'groups' => $session->groups->pluck('name')->values(),
+            'teachers' => $session->teachers->pluck('name')->values(),
+        ])->values();
+
+        return response()->json(['data' => $payload]);
+    }
+
     public function store(VersionCreateRequest $request): JsonResponse
     {
         $data = $request->validated();
@@ -208,13 +266,18 @@ class VersionWorkflowController extends Controller
     /** @return array<string, mixed> */
     private function serialize(TimetableVersion $version): array
     {
+        $version->loadMissing(['annualTrack.program', 'creator', 'transitions.actor']);
+
         return [
             'id' => $version->public_id,
             'annual_track_id' => $version->annualTrack?->public_id,
+            'program' => $version->annualTrack?->program?->code,
+            'program_name' => $version->annualTrack?->program?->name,
             'number' => $version->number,
             'status' => $version->status,
             'effective_from' => $version->effective_from?->toDateString(),
             'reason' => $version->reason,
+            'author' => $version->creator?->name,
             'transitions' => $version->transitions->map(fn (TimetableVersionTransition $transition) => [
                 'from' => $transition->from_status,
                 'to' => $transition->to_status,

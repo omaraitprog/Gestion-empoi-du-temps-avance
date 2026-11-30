@@ -112,6 +112,20 @@ class VersionWorkflowTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_versions_can_be_listed_and_shown(): void
+    {
+        [$admin, $coordinator, $track, $published] = $this->actorsAndPublishedTrack();
+
+        $this->actingAs($admin)->getJson('/api/versions?annual_track_id='.$track->public_id)
+            ->assertOk()
+            ->assertJsonFragment(['id' => $published->public_id, 'status' => TimetableVersion::STATUS_PUBLISHED]);
+
+        $this->actingAs($coordinator)->getJson('/api/versions/'.$published->public_id)
+            ->assertOk()
+            ->assertJsonPath('data.id', $published->public_id)
+            ->assertJsonStructure(['data' => ['sessions']]);
+    }
+
     /** @return array{0: User, 1: User, 2: AnnualTrack, 3: TimetableVersion} */
     private function actorsAndPublishedTrack(): array
     {

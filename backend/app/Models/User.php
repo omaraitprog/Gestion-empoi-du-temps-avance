@@ -106,6 +106,7 @@ class User extends Authenticatable
 
         return [
             'id' => $this->id,
+            'public_id' => $this->public_id,
             'name' => $this->name,
             'email' => $this->email,
             'active' => $this->active,

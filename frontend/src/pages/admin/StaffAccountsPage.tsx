@@ -21,6 +21,8 @@ type ApiStaff = {
   roles: { role: string; department_id: number | null; department_name: string | null }[];
 };
 
+type ApiDepartment = { id: number; name: string };
+
 function loadLocal(): DemoStaffAccount[] {
   try {
     const raw = localStorage.getItem(STAFF_STORAGE_KEY);
@@ -61,8 +63,16 @@ export default function StaffAccountsPage() {
     enabled: !user?.demo,
   });
 
+  const departmentsQuery = useQuery({
+    queryKey: ['admin-departments'],
+    queryFn: async () => (await api.get<{ departments: ApiDepartment[] }>('/api/admin/references')).data.departments,
+    retry: false,
+    enabled: !user?.demo,
+  });
+
   const usingDemo = Boolean(user?.demo) || query.isError || !query.data;
   const rows = usingDemo ? local : toLocal(query.data ?? []);
+  const departmentOptions = usingDemo ? demoDepartments : (departmentsQuery.data ?? []);
 
   useEffect(() => {
     if (usingDemo) localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(local));
@@ -102,7 +112,7 @@ export default function StaffAccountsPage() {
     }
 
     const departmentId = form.get('department_id') ? Number(form.get('department_id')) : null;
-    const department = demoDepartments.find((d) => d.id === departmentId);
+    const department = departmentOptions.find((d) => d.id === departmentId);
     const selectedRole = String(form.get('role')) as 'teacher' | 'coordinator';
 
     if (selectedRole === 'coordinator' && !departmentId) {
@@ -234,7 +244,7 @@ export default function StaffAccountsPage() {
           <Field label="Département">
             <Select name="department_id" defaultValue={editing?.department_id ?? ''} required={role === 'coordinator' || editing?.role === 'coordinator'}>
               <option value="">—</option>
-              {demoDepartments.map((d) => (
+              {departmentOptions.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>

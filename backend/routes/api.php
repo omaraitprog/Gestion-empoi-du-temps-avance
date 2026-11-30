@@ -54,7 +54,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/{session}', 'destroy');
     });
     Route::prefix('versions')->middleware('role:coordinator,admin')->controller(VersionWorkflowController::class)->group(function () {
+        Route::get('/', 'index');
         Route::post('/', 'store');
+        Route::get('/{version}', 'show');
         Route::post('/{version}/submit', 'submit');
         Route::post('/{version}/publish', 'publish');
         Route::post('/{version}/reject', 'reject');

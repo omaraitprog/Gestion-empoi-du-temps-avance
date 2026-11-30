@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\Auth\ApiTokenIssuer;
 use App\Services\Student\OneTimeCodeAuthenticator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AuthController extends Controller
 {
-    public function __construct(private readonly OneTimeCodeAuthenticator $authenticator) {}
+    public function __construct(
+        private readonly OneTimeCodeAuthenticator $authenticator,
+        private readonly ApiTokenIssuer $tokens,
+    ) {}
 
     public function requestCode(Request $request): JsonResponse
     {
@@ -27,8 +32,15 @@ class AuthController extends Controller
             'code' => ['required', 'string'],
         ]);
 
-        $user = $this->authenticator->verifyCode($validated['email'], $validated['code']);
+        $userData = $this->authenticator->verifyCode($validated['email'], $validated['code']);
+        $user = User::query()->findOrFail($userData['id']);
+        $accessToken = $this->tokens->issue($user);
 
-        return response()->json(['data' => $user]);
+        return response()->json([
+            'token' => $accessToken->plainTextToken,
+            'token_type' => 'Bearer',
+            'expires_in_days' => ApiTokenIssuer::TTL_DAYS,
+            'data' => $userData,
+        ]);
     }
 }
