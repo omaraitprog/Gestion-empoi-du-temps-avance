@@ -144,6 +144,20 @@ class PublicVisitorApiTest extends TestCase
             ->assertJsonMissingPath('group');
     }
 
+    public function test_non_student_cannot_read_online_link(): void
+    {
+        $announcement = Announcement::query()->where('type', 'online')->where('status', 'validated')->first();
+        $teacher = User::query()->where('email', 'enseignant01@uiz.ac.ma')->firstOrFail();
+        $admin = User::query()->where('email', 'admin@univ.local')->firstOrFail();
+
+        $this->actingAs($teacher)
+            ->getJson('/api/announcements/'.$announcement->public_id.'/online-link')
+            ->assertForbidden();
+        $this->actingAs($admin)
+            ->getJson('/api/announcements/'.$announcement->public_id.'/online-link')
+            ->assertForbidden();
+    }
+
     public function test_exam_planning_lists_periods_and_ds_sessions(): void
     {
         $response = $this->getJson('/api/public/exams')->assertOk();

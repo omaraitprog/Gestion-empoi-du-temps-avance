@@ -70,10 +70,18 @@ class OneTimeCodeAuthenticator implements StudentAuthenticator
             ['email' => $email],
             [
                 'name' => $this->displayName($email),
+                // Mot de passe aléatoire interne : jamais le mot de passe de l'école (US-26).
                 'password' => Hash::make(Str::random(64)),
                 'active' => true,
             ]
         );
+
+        if (! $user->active) {
+            throw ValidationException::withMessages([
+                'email' => 'Ce compte étudiant est désactivé.',
+            ]);
+        }
+
         if (! $user->hasRole(UserRole::STUDENT)) {
             $user->assignRole(UserRole::STUDENT);
         }
@@ -84,7 +92,7 @@ class OneTimeCodeAuthenticator implements StudentAuthenticator
             $request->session()->regenerate();
         }
 
-        return $user->toAuthArray();
+        return $user->fresh()->load('roles.department')->toAuthArray();
     }
 
     private function normalize(string $email): string

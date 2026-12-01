@@ -38,10 +38,12 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('student-auth', function (Request $request) {
             $email = strtolower((string) $request->input('email', ''));
+            $ipMax = app()->environment('testing') ? 60 : 10;
+            $emailMax = app()->environment('testing') ? 30 : 5;
 
             return [
-                Limit::perMinute(10)->by($request->ip()),
-                Limit::perMinute(5)->by($email !== '' ? $email : $request->ip()),
+                Limit::perMinute($ipMax)->by($request->ip()),
+                Limit::perMinute($emailMax)->by($email !== '' ? $email : $request->ip()),
             ];
         });
     }

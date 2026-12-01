@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { DEMO_ADMIN, DEMO_COORDINATOR, DEMO_TEACHER } from '../api/staffAuth';
+import { SEED_ACCOUNTS } from '../api/staffAuth';
 import { useAuth } from '../auth/AuthContext';
 import { primaryWorkspace } from '../lib/roles';
 import Button from '../components/ui/Button';
@@ -78,14 +78,17 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-5 space-y-1 rounded-xl border border-dashed border-[var(--color-line)] bg-white/70 px-3 py-2 text-xs text-slate-500">
+            <p className="font-medium text-slate-600">Comptes seed (local) — détails dans docs/DEMO.md</p>
             <p>
-              Démo admin : <strong>{DEMO_ADMIN.email}</strong> / <strong>{DEMO_ADMIN.password}</strong>
+              Admin : <strong>{SEED_ACCOUNTS.admin.email}</strong> / <strong>{SEED_ACCOUNTS.admin.password}</strong>
             </p>
             <p>
-              Démo coordinateur : <strong>{DEMO_COORDINATOR.email}</strong> / <strong>{DEMO_COORDINATOR.password}</strong>
+              Coordinateur : <strong>{SEED_ACCOUNTS.coordinator.email}</strong> /{' '}
+              <strong>{SEED_ACCOUNTS.coordinator.password}</strong>
             </p>
             <p>
-              Démo enseignant : <strong>{DEMO_TEACHER.email}</strong> / <strong>{DEMO_TEACHER.password}</strong>
+              Enseignant : <strong>{SEED_ACCOUNTS.teacher.email}</strong> /{' '}
+              <strong>{SEED_ACCOUNTS.teacher.password}</strong>
             </p>
           </div>
 

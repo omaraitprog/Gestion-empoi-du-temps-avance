@@ -28,5 +28,19 @@ class DevelopmentAdminSeeder extends Seeder
             ['name' => 'Administrateur', 'password' => 'password', 'active' => true, 'email_verified_at' => now()]
         );
         $admin->assignRole(UserRole::ADMIN);
+
+        $gi = Department::query()->where('name', 'Génie Informatique')->firstOrFail();
+
+        $teacher = User::query()->updateOrCreate(
+            ['email' => 'enseignant01@uiz.ac.ma'],
+            ['name' => 'Enseignant pilote 01', 'password' => 'password', 'active' => true, 'email_verified_at' => now()]
+        );
+        $teacher->assignRole(UserRole::TEACHER, $gi->id);
+
+        $coordinator = User::query()->updateOrCreate(
+            ['email' => 'coordinateur.gi@uiz.ac.ma'],
+            ['name' => 'Coordinateur GI', 'password' => 'password', 'active' => true, 'email_verified_at' => now()]
+        );
+        $coordinator->assignRole(UserRole::COORDINATOR, $gi->id);
     }
 }

@@ -20,6 +20,11 @@ type Offering = {
   groups: { id: string; name: string; kind: string }[];
 };
 
+type TimetablePayload = {
+  version: { id: string; number: number; effective_from: string | null };
+  occurrences: ApiOccurrence[];
+};
+
 type ApiOccurrence = {
   id: string;
   date: string;
@@ -113,10 +118,7 @@ export default function TimetablePage() {
       if (group) params.set('group', group);
       if (teacher) params.set('teacher', teacher);
       if (room) params.set('room', room);
-      return (await api.get<{
-        version: { number: number; effective_from: string | null };
-        occurrences: ApiOccurrence[];
-      }>(`/api/public/timetable?${params.toString()}`)).data;
+      return (await api.get<TimetablePayload>(`/api/public/timetable?${params.toString()}`)).data;
     },
   });
 
@@ -147,6 +149,8 @@ export default function TimetablePage() {
 
   const selected = occurrences.find((item) => item.id === selectedId);
   const published = timetable.data?.version ?? selectedOffering?.version;
+  const pdfVersionId = timetable.data?.version?.id ?? selectedOffering?.version?.id;
+  const canDownloadPdf = Boolean(activeOfferingId && pdfVersionId);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -168,7 +172,15 @@ export default function TimetablePage() {
                 Version {published?.number ?? '—'} · effet {published?.effective_from ?? '—'}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {canDownloadPdf && (
+                <a
+                  href={`/api/public/pdf/${activeOfferingId}/${pdfVersionId}`}
+                  className="inline-flex items-center justify-center rounded-xl border border-[var(--color-line)] bg-white px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:border-[var(--color-sea)]/40"
+                >
+                  Télécharger PDF
+                </a>
+              )}
               <Button type="button" variant="secondary" onClick={() => setWeekStart((current) => addDays(current, -7))}>
                 Semaine précédente
               </Button>

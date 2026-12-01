@@ -15,6 +15,7 @@ use App\Http\Controllers\PublicApi\OnlineLinkController;
 use App\Http\Controllers\PublicApi\PdfController;
 use App\Http\Controllers\PublicApi\TimetableController as PublicTimetableController;
 use App\Http\Controllers\Student\AuthController as StudentAuthController;
+use App\Http\Controllers\Teacher\PlanningController as TeacherPlanningController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\VersionWorkflowController;
 use App\Http\Controllers\AnnouncementWorkflowController;
@@ -38,7 +39,13 @@ Route::prefix('student')->middleware(['web', 'throttle:student-auth'])->group(fu
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', fn (Request $request) => $request->user()->toAuthArray());
     Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => config('app.name')]));
-    Route::get('/announcements/{announcement}/online-link', [OnlineLinkController::class, 'show']);
+    Route::prefix('student')->middleware('role:student')->group(function () {
+        Route::get('/session', [StudentAuthController::class, 'session']);
+        Route::post('/logout', [StudentAuthController::class, 'logout']);
+        Route::get('/announcements/{announcement}/online-link', [OnlineLinkController::class, 'show']);
+    });
+    Route::get('/announcements/{announcement}/online-link', [OnlineLinkController::class, 'show'])
+        ->middleware('role:student');
     Route::get('/announcements', [AnnouncementWorkflowController::class, 'index'])
         ->middleware('role:teacher,coordinator,admin');
     Route::post('/announcements', [AnnouncementWorkflowController::class, 'store'])
@@ -47,6 +54,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('role:coordinator,admin');
     Route::post('/announcements/{announcement}/reject', [AnnouncementWorkflowController::class, 'reject'])
         ->middleware('role:coordinator,admin');
+    Route::get('/teacher/planning', [TeacherPlanningController::class, 'show'])
+        ->middleware('role:teacher');
     Route::prefix('sessions')->middleware('role:coordinator,admin')->controller(SessionController::class)->group(function () {
         Route::post('/check', 'check');
         Route::post('/', 'store');

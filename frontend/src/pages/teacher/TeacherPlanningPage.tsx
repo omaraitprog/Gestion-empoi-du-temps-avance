@@ -1,20 +1,84 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import WeekCalendar from '../../components/calendar/WeekCalendar';
 import SessionList from '../../components/calendar/SessionList';
-import OnlineLinkPanel from '../../components/OnlineLinkPanel';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
-import { myPublishedSessions } from '../../lib/teacherScope';
+import type { DemoOccurrence } from '../../data/demo';
+
+type ApiOccurrence = {
+  id: string;
+  date: string;
+  start: string;
+  end: string;
+  module: string;
+  type: string;
+  teachers: { id: string; name: string }[];
+  groups: { id: string; name: string }[];
+  room: { id: string; name: string } | null;
+  online: boolean;
+  program: string;
+};
+
+function mondayOf(date = new Date()) {
+  const copy = new Date(date);
+  const day = copy.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  copy.setDate(copy.getDate() + diff);
+  return copy;
+}
+
+function formatDate(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function addDays(date: Date, days: number) {
+  const copy = new Date(date);
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+
+function toDemoOccurrence(item: ApiOccurrence): DemoOccurrence {
+  return {
+    id: `${item.id}-${item.date}`,
+    date: item.date,
+    start: item.start,
+    end: item.end,
+    module: item.module,
+    type: item.type,
+    teachers: item.teachers.map((teacher) => teacher.name),
+    groups: item.groups.map((group) => group.name),
+    room: item.room?.name ?? null,
+    online: item.online,
+    program: item.program,
+  };
+}
 
 export default function TeacherPlanningPage() {
   const { user } = useAuth();
   const [view, setView] = useState<'week' | 'list'>('week');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [weekStart, setWeekStart] = useState(() => mondayOf());
 
-  const mine = useMemo(() => myPublishedSessions(user), [user]);
+  const from = formatDate(weekStart);
+  const to = formatDate(addDays(weekStart, 6));
+
+  const planning = useQuery({
+    queryKey: ['teacher-planning', from, to],
+    queryFn: async () =>
+      (
+        await api.get<{ occurrences: ApiOccurrence[] }>(`/api/teacher/planning?from=${from}&to=${to}`)
+      ).data,
+  });
+
+  const mine = useMemo(
+    () => (planning.data?.occurrences ?? []).map(toDemoOccurrence),
+    [planning.data?.occurrences],
+  );
   const selected = mine.find((item) => item.id === selectedId);
   const programs = [...new Set(mine.map((item) => item.program))];
 
@@ -25,12 +89,22 @@ export default function TeacherPlanningPage() {
           <p className="text-sm font-medium text-[var(--color-sea)]">Enseignant</p>
           <h1 className="font-display mt-1 text-3xl font-semibold">Mon planning</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Séances publiées de <strong>{user?.name}</strong>, tous parcours confondus. Même calendrier que la vue publique.
+            Séances publiées de <strong>{user?.name}</strong>, tous parcours confondus.
           </p>
         </div>
-        <Link to="/app/avis/proposer">
-          <Button type="button" variant="secondary">Proposer un avis</Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={() => setWeekStart((current) => addDays(current, -7))}>
+            Semaine précédente
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setWeekStart((current) => addDays(current, 7))}>
+            Semaine suivante
+          </Button>
+          <Link to="/app/avis/proposer">
+            <Button type="button" variant="secondary">
+              Proposer un avis
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -40,13 +114,25 @@ export default function TeacherPlanningPage() {
         <Button type="button" variant={view === 'list' ? 'primary' : 'secondary'} className="!py-2" onClick={() => setView('list')}>
           Vue liste
         </Button>
-        <Badge tone="sea">{mine.length} séance(s)</Badge>
+        <Badge tone="sea">
+          {from} → {to} · {mine.length} séance(s)
+        </Badge>
         {programs.map((code) => (
-          <Badge key={code} tone="neutral">{code}</Badge>
+          <Badge key={code} tone="neutral">
+            {code}
+          </Badge>
         ))}
       </div>
 
-      {mine.length === 0 ? (
+      {planning.isError && (
+        <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+          Impossible de charger votre planning. Vérifiez que votre compte a le rôle enseignant.
+        </p>
+      )}
+
+      {planning.isLoading ? (
+        <p className="mt-8 text-sm text-slate-500">Chargement…</p>
+      ) : mine.length === 0 ? (
         <div className="mt-8">
           <EmptyState
             title="Aucune séance publiée pour vous"
@@ -94,13 +180,6 @@ export default function TeacherPlanningPage() {
                     <dd>{selected.online ? 'En ligne' : selected.room}</dd>
                   </div>
                 </dl>
-                {selected.online && (
-                  <OnlineLinkPanel
-                    onlineUrl={selected.onlineUrl}
-                    teacher={selected.teachers.join(', ')}
-                    program={selected.program}
-                  />
-                )}
                 <Link
                   to="/app/avis/proposer"
                   className="inline-flex text-sm font-medium text-[var(--color-sea-deep)] hover:underline"

@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { DEMO_STUDENT_CODE, STUDENT_EMAIL_DOMAIN } from '../../api/studentAuth';
+import { STUDENT_EMAIL_DOMAIN } from '../../api/studentAuth';
 import { useAuth } from '../../auth/AuthContext';
 import Button from '../../components/ui/Button';
 import { Field, Input } from '../../components/ui/Field';
@@ -19,7 +19,6 @@ export default function StudentLoginPage() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const [demoHint, setDemoHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,7 +35,6 @@ export default function StudentLoginPage() {
     try {
       const result = await requestStudentCode(email);
       setMessage(result.message);
-      setDemoHint(Boolean(result.demo));
       setStep('code');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Envoi impossible.');
@@ -116,11 +114,9 @@ export default function StudentLoginPage() {
                 {message}
               </p>
             )}
-            {demoHint && (
-              <p className="rounded-xl border border-dashed border-[var(--color-line)] bg-white/70 px-3 py-2 text-xs text-slate-500">
-                Mode démonstration (API absente) — code : <strong>{DEMO_STUDENT_CODE}</strong>
-              </p>
-            )}
+            <p className="rounded-xl border border-dashed border-[var(--color-line)] bg-white/70 px-3 py-2 text-xs text-slate-500">
+              En local, le code est écrit dans <strong>backend/storage/logs/laravel.log</strong> (mailer log).
+            </p>
             <Field label="Code reçu par e-mail">
               <Input
                 inputMode="numeric"
@@ -145,7 +141,6 @@ export default function StudentLoginPage() {
                 setCode('');
                 setError(null);
                 setMessage(null);
-                setDemoHint(false);
               }}
             >
               Modifier l’adresse e-mail

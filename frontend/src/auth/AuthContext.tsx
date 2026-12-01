@@ -10,16 +10,12 @@ import {
 import api from '../api/client';
 import {
   clearDemoStudentSession,
-  loadDemoStudentSession,
   studentAuth,
   type StudentSession,
 } from '../api/studentAuth';
-import {
-  clearDemoStaffSession,
-  loadDemoStaffSession,
-  tryDemoStaffLogin,
-} from '../api/staffAuth';
+import { clearDemoStaffSession } from '../api/staffAuth';
 import { clearAuthToken, getAuthToken, setAuthToken } from '../api/token';
+import { hasRole } from '../lib/roles';
 
 export type AssignedRole = {
   role: 'admin' | 'coordinator' | 'teacher' | 'student';
@@ -68,19 +64,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
+    clearDemoStudentSession();
+    clearDemoStaffSession();
     try {
       if (!getAuthToken()) {
         throw new Error('no-token');
       }
       const { data } = await api.get<User>('/api/user');
-      clearDemoStudentSession();
-      clearDemoStaffSession();
       setUser(data);
     } catch {
       clearAuthToken();
-      const staff = loadDemoStaffSession();
-      const student = loadDemoStudentSession();
-      setUser(staff ? toUser(staff) : student ? toUser(student) : null);
+      setUser(null);
     } finally {
       setLoading(false);
     }
@@ -93,22 +87,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       clearDemoStudentSession();
-      try {
-        await ensureCsrf();
-        const { data } = await api.post<{ token: string; user: User }>('/login', { email, password });
-        setAuthToken(data.token);
-        clearDemoStaffSession();
-        setUser(data.user);
-        return;
-      } catch (error) {
-        const demo = tryDemoStaffLogin(email, password);
-        if (demo) {
-          clearAuthToken();
-          setUser(demo);
-          return;
-        }
-        throw error;
-      }
+      clearDemoStaffSession();
+      await ensureCsrf();
+      const { data } = await api.post<{ token: string; user: User }>('/login', { email, password });
+      setAuthToken(data.token);
+      setUser(data.user);
     },
     [],
   );
@@ -124,18 +107,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    const wasStudent = Boolean(user && hasRole(user, 'student'));
     clearDemoStudentSession();
     clearDemoStaffSession();
     try {
       if (getAuthToken()) {
-        await api.post('/logout');
+        await api.post(wasStudent ? '/api/student/logout' : '/logout');
       }
     } catch {
       // session démo ou API indisponible
     }
     clearAuthToken();
     setUser(null);
-  }, []);
+  }, [user]);
 
   const value = useMemo(
     () => ({

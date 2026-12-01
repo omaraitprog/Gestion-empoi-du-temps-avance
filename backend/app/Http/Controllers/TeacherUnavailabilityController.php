@@ -48,19 +48,21 @@ class TeacherUnavailabilityController extends Controller
         return response()->json(['data' => $this->serialize($item)], 201);
     }
 
-    public function update(TeacherUnavailabilityRequest $request, TeacherUnavailability $teacherUnavailability): JsonResponse
+    public function update(TeacherUnavailabilityRequest $request, string $teacherUnavailability): JsonResponse
     {
-        $this->ensureOwner($request, $teacherUnavailability);
-        $teacherUnavailability->update($this->normalizedData($request->validated()));
-        $teacherUnavailability->load('teacher:id,public_id,name');
+        $item = TeacherUnavailability::query()->where('public_id', $teacherUnavailability)->firstOrFail();
+        $this->ensureOwner($request, $item);
+        $item->update($this->normalizedData($request->validated()));
+        $item->load('teacher:id,public_id,name');
 
-        return response()->json(['data' => $this->serialize($teacherUnavailability)]);
+        return response()->json(['data' => $this->serialize($item)]);
     }
 
-    public function destroy(Request $request, TeacherUnavailability $teacherUnavailability): JsonResponse
+    public function destroy(Request $request, string $teacherUnavailability): JsonResponse
     {
-        $this->ensureOwner($request, $teacherUnavailability);
-        $teacherUnavailability->delete();
+        $item = TeacherUnavailability::query()->where('public_id', $teacherUnavailability)->firstOrFail();
+        $this->ensureOwner($request, $item);
+        $item->delete();
 
         return response()->json([], 204);
     }

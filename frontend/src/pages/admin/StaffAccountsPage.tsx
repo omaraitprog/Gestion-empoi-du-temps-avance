@@ -1,14 +1,7 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../api/client';
-import {
-  STAFF_STORAGE_KEY,
-  demoDepartments,
-  initialDemoStaff,
-  type DemoStaffAccount,
-} from '../../data/adminDemo';
-import { useAuth } from '../../auth/AuthContext';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Field, Input, Select } from '../../components/ui/Field';
@@ -23,36 +16,32 @@ type ApiStaff = {
 
 type ApiDepartment = { id: number; name: string };
 
-function loadLocal(): DemoStaffAccount[] {
-  try {
-    const raw = localStorage.getItem(STAFF_STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as DemoStaffAccount[];
-  } catch {
-    // ignore
-  }
-  return [...initialDemoStaff];
-}
+type StaffRow = {
+  id: number;
+  name: string;
+  email: string;
+  active: boolean;
+  role: 'teacher' | 'coordinator';
+  department_id: number | null;
+  department_name: string | null;
+};
 
-function toLocal(list: ApiStaff[]): DemoStaffAccount[] {
-  return list.map((person) => {
-    const assignment = person.roles.find((r) => r.role === 'teacher' || r.role === 'coordinator');
-    return {
-      id: person.id,
-      name: person.name,
-      email: person.email,
-      active: person.active,
-      role: (assignment?.role as 'teacher' | 'coordinator') ?? 'teacher',
-      department_id: assignment?.department_id ?? null,
-      department_name: assignment?.department_name ?? null,
-    };
-  });
+function toRow(person: ApiStaff): StaffRow {
+  const assignment = person.roles.find((r) => r.role === 'teacher' || r.role === 'coordinator');
+  return {
+    id: person.id,
+    name: person.name,
+    email: person.email,
+    active: person.active,
+    role: (assignment?.role as 'teacher' | 'coordinator') ?? 'teacher',
+    department_id: assignment?.department_id ?? null,
+    department_name: assignment?.department_name ?? null,
+  };
 }
 
 export default function StaffAccountsPage() {
-  const { user } = useAuth();
   const client = useQueryClient();
-  const [local, setLocal] = useState<DemoStaffAccount[]>(loadLocal);
-  const [editing, setEditing] = useState<DemoStaffAccount | null>(null);
+  const [editing, setEditing] = useState<StaffRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState<'teacher' | 'coordinator'>('teacher');
 
@@ -60,23 +49,16 @@ export default function StaffAccountsPage() {
     queryKey: ['admin-staff'],
     queryFn: async () => (await api.get<{ data: ApiStaff[] }>('/api/admin/staff')).data.data,
     retry: false,
-    enabled: !user?.demo,
   });
 
   const departmentsQuery = useQuery({
     queryKey: ['admin-departments'],
     queryFn: async () => (await api.get<{ departments: ApiDepartment[] }>('/api/admin/references')).data.departments,
     retry: false,
-    enabled: !user?.demo,
   });
 
-  const usingDemo = Boolean(user?.demo) || query.isError || !query.data;
-  const rows = usingDemo ? local : toLocal(query.data ?? []);
-  const departmentOptions = usingDemo ? demoDepartments : (departmentsQuery.data ?? []);
-
-  useEffect(() => {
-    if (usingDemo) localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(local));
-  }, [local, usingDemo]);
+  const rows = (query.data ?? []).map(toRow);
+  const departmentOptions = departmentsQuery.data ?? [];
 
   const apiCreate = useMutation({
     mutationFn: (payload: Record<string, unknown>) => api.post('/api/admin/staff', payload),
@@ -85,7 +67,8 @@ export default function StaffAccountsPage() {
       await client.invalidateQueries({ queryKey: ['admin-staff'] });
     },
     onError: (e: unknown) => {
-      const data = (e as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }).response?.data;
+      const data = (e as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }).response
+        ?.data;
       setError(Object.values(data?.errors ?? {}).flat()[0] ?? data?.message ?? 'Création impossible.');
     },
   });
@@ -106,13 +89,12 @@ export default function StaffAccountsPage() {
     setError(null);
     const form = new FormData(e.currentTarget);
     const email = String(form.get('email') || '').trim().toLowerCase();
-    if (!email.endsWith('@uiz.ac.ma')) {
-      setError('L’e-mail doit se terminer par @uiz.ac.ma.');
+    if (!email.endsWith('@uiz.ac.ma') && !email.endsWith('@univ.local')) {
+      setError('L’e-mail doit se terminer par @uiz.ac.ma (ou @univ.local pour l’admin seed).');
       return;
     }
 
     const departmentId = form.get('department_id') ? Number(form.get('department_id')) : null;
-    const department = departmentOptions.find((d) => d.id === departmentId);
     const selectedRole = String(form.get('role')) as 'teacher' | 'coordinator';
 
     if (selectedRole === 'coordinator' && !departmentId) {
@@ -125,75 +107,32 @@ export default function StaffAccountsPage() {
       email,
       password: String(form.get('password') || ''),
       role: selectedRole,
-      department_id: selectedRole === 'coordinator' ? departmentId : departmentId,
+      department_id: departmentId,
     };
 
-    if (!usingDemo) {
-      if (editing) {
-        apiPatch.mutate({
-          id: editing.id,
-          payload: {
-            name: payload.name,
-            email: payload.email,
-            ...(payload.password ? { password: payload.password } : {}),
-            role: payload.role,
-            department_id: payload.department_id,
-          },
-        });
-      } else {
-        if (!payload.password) {
-          setError('Le mot de passe est obligatoire à la création.');
-          return;
-        }
-        apiCreate.mutate(payload, { onSuccess: () => e.currentTarget.reset() });
-      }
+    if (editing) {
+      apiPatch.mutate({
+        id: editing.id,
+        payload: {
+          name: payload.name,
+          email: payload.email,
+          ...(payload.password ? { password: payload.password } : {}),
+          role: payload.role,
+          department_id: payload.department_id,
+        },
+      });
       return;
     }
 
-    if (editing) {
-      setLocal((prev) =>
-        prev.map((item) =>
-          item.id === editing.id
-            ? {
-                ...item,
-                name: payload.name,
-                email,
-                role: selectedRole,
-                department_id: departmentId,
-                department_name: department?.name ?? null,
-              }
-            : item,
-        ),
-      );
-      setEditing(null);
-    } else {
-      if (local.some((item) => item.email === email)) {
-        setError('Cette adresse e-mail existe déjà.');
-        return;
-      }
-      setLocal((prev) => [
-        {
-          id: Date.now(),
-          name: payload.name,
-          email,
-          active: true,
-          role: selectedRole,
-          department_id: departmentId,
-          department_name: department?.name ?? null,
-        },
-        ...prev,
-      ]);
-      e.currentTarget.reset();
-      setRole('teacher');
+    if (!payload.password) {
+      setError('Le mot de passe est obligatoire à la création.');
+      return;
     }
+    apiCreate.mutate(payload, { onSuccess: () => e.currentTarget.reset() });
   }
 
-  function toggleActive(account: DemoStaffAccount) {
-    if (!usingDemo) {
-      apiPatch.mutate({ id: account.id, payload: { active: !account.active } });
-      return;
-    }
-    setLocal((prev) => prev.map((item) => (item.id === account.id ? { ...item, active: !item.active } : item)));
+  function toggleActive(account: StaffRow) {
+    apiPatch.mutate({ id: account.id, payload: { active: !account.active } });
   }
 
   return (
@@ -206,9 +145,10 @@ export default function StaffAccountsPage() {
       <p className="mt-2 text-sm text-slate-500">
         Créer, modifier, désactiver ou réactiver. Aucune suppression physique (US-03). Domaine exigé : @uiz.ac.ma.
       </p>
-      {usingDemo && (
-        <p className="mt-3 rounded-xl bg-[var(--color-sand)] px-3 py-2 text-sm text-slate-600">
-          Mode démonstration — les comptes sont stockés localement.
+
+      {query.isError && (
+        <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+          Impossible de charger les comptes. Vérifiez que l’API est démarrée et que vous êtes connecté en administrateur.
         </p>
       )}
 
@@ -242,7 +182,11 @@ export default function StaffAccountsPage() {
             </Select>
           </Field>
           <Field label="Département">
-            <Select name="department_id" defaultValue={editing?.department_id ?? ''} required={role === 'coordinator' || editing?.role === 'coordinator'}>
+            <Select
+              name="department_id"
+              defaultValue={editing?.department_id ?? ''}
+              required={role === 'coordinator' || editing?.role === 'coordinator'}
+            >
               <option value="">—</option>
               {departmentOptions.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -260,6 +204,8 @@ export default function StaffAccountsPage() {
         <Button type="submit">{editing ? 'Enregistrer' : 'Créer le compte'}</Button>
       </form>
 
+      {query.isPending && <p className="mt-6 text-sm text-slate-500">Chargement…</p>}
+
       <ul className="mt-6 space-y-3">
         {rows.map((person) => (
           <li key={person.id} className="surface flex flex-wrap items-start justify-between gap-3 rounded-2xl p-4">
@@ -275,17 +221,32 @@ export default function StaffAccountsPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="secondary" className="!py-2" onClick={() => { setEditing(person); setRole(person.role); }}>
+              <Button
+                type="button"
+                variant="secondary"
+                className="!py-2"
+                onClick={() => {
+                  setEditing(person);
+                  setRole(person.role);
+                }}
+              >
                 Modifier
               </Button>
-              <Button type="button" variant={person.active ? 'danger' : 'primary'} className="!py-2" onClick={() => toggleActive(person)}>
+              <Button
+                type="button"
+                variant={person.active ? 'danger' : 'primary'}
+                className="!py-2"
+                onClick={() => toggleActive(person)}
+              >
                 {person.active ? 'Désactiver' : 'Réactiver'}
               </Button>
             </div>
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-xs text-slate-400">Aucun bouton de suppression — les comptes désactivés ne peuvent plus se connecter.</p>
+      <p className="mt-4 text-xs text-slate-400">
+        Aucun bouton de suppression — les comptes désactivés ne peuvent plus se connecter.
+      </p>
     </div>
   );
 }

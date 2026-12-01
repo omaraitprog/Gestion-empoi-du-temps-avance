@@ -44,13 +44,13 @@ class TeacherUnavailabilitiesApiTest extends TestCase
         $id = $created->json('data.id');
         $item = TeacherUnavailability::query()->where('public_id', $id)->firstOrFail();
 
-        $this->patchJson('/api/teacher-unavailabilities/'.$item->id, [
+        $this->patchJson('/api/teacher-unavailabilities/'.$item->public_id, [
             ...$payload,
             'start_time' => '11:00',
             'end_time' => '12:00',
         ])->assertOk()->assertJsonPath('data.start_time', '11:00');
 
-        $this->deleteJson('/api/teacher-unavailabilities/'.$item->id)->assertNoContent();
+        $this->deleteJson('/api/teacher-unavailabilities/'.$item->public_id)->assertNoContent();
         $this->assertDatabaseMissing('teacher_unavailabilities', ['id' => $item->id]);
     }
 
@@ -137,14 +137,14 @@ class TeacherUnavailabilitiesApiTest extends TestCase
             'end_time' => '09:00',
         ]);
 
-        $this->actingAs($other)->patchJson('/api/teacher-unavailabilities/'.$item->id, [
+        $this->actingAs($other)->patchJson('/api/teacher-unavailabilities/'.$item->public_id, [
             'kind' => 'weekly',
             'weekday' => 3,
             'start_time' => '10:00',
             'end_time' => '11:00',
         ])->assertNotFound();
 
-        $this->deleteJson('/api/teacher-unavailabilities/'.$item->id)->assertNotFound();
+        $this->deleteJson('/api/teacher-unavailabilities/'.$item->public_id)->assertNotFound();
 
         $this->assertDatabaseHas('teacher_unavailabilities', [
             'id' => $item->id,

@@ -45,15 +45,15 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route
           path="mon-planning"
-          element={<RoleRoute roles={['teacher', 'admin']}><TeacherPlanningPage /></RoleRoute>}
+          element={<RoleRoute roles={['teacher']}><TeacherPlanningPage /></RoleRoute>}
         />
         <Route
           path="indisponibilites"
-          element={<RoleRoute roles={['teacher', 'admin']}><UnavailabilityPage /></RoleRoute>}
+          element={<RoleRoute roles={['teacher']}><UnavailabilityPage /></RoleRoute>}
         />
         <Route
           path="avis/proposer"
-          element={<RoleRoute roles={['teacher', 'admin']}><ProposeAnnouncementPage /></RoleRoute>}
+          element={<RoleRoute roles={['teacher']}><ProposeAnnouncementPage /></RoleRoute>}
         />
         <Route
           path="seances/nouvelle"
