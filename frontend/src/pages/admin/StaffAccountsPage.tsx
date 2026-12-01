@@ -1,5 +1,4 @@
 import { FormEvent, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../api/client';
 import Badge from '../../components/ui/Badge';
@@ -137,10 +136,7 @@ export default function StaffAccountsPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link to="/app" className="text-sm font-medium text-[var(--color-sea-deep)] hover:underline">
-        ← Tableau de bord
-      </Link>
-      <p className="mt-4 text-sm font-medium text-[var(--color-sea)]">Administration</p>
+      <p className="text-sm font-medium text-[var(--color-sea)]">Administration</p>
       <h1 className="font-display mt-1 text-3xl font-semibold">Comptes du personnel</h1>
       <p className="mt-2 text-sm text-slate-500">
         Créer, modifier, désactiver ou réactiver. Aucune suppression physique (US-03). Domaine exigé : @uiz.ac.ma.

@@ -1,5 +1,5 @@
 import { FormEvent, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { STUDENT_EMAIL_DOMAIN } from '../../api/studentAuth';
 import { useAuth } from '../../auth/AuthContext';
 import Button from '../../components/ui/Button';
@@ -58,11 +58,7 @@ export default function StudentLoginPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[75vh] max-w-md flex-col justify-center px-4 py-12">
-      <Link to="/calendrier" className="mb-8 text-sm text-[var(--color-sea-deep)] hover:underline">
-        ← Retour au calendrier
-      </Link>
-
+    <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-10 sm:py-14">
       <div className="surface-elevated rounded-3xl p-8">
         <div className="mb-6 flex items-center gap-3">
           <span

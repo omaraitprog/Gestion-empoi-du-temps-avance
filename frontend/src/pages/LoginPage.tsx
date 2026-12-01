@@ -31,19 +31,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
+    <div className="relative flex justify-center px-4 py-10 sm:py-14">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-24 top-10 h-72 w-72 rounded-full bg-[var(--color-sea)]/15 blur-3xl" />
         <div className="absolute -right-16 bottom-0 h-80 w-80 rounded-full bg-[var(--color-coral)]/10 blur-3xl" />
       </div>
 
       <div className="relative w-full max-w-md">
-        <Link to="/calendrier" className="mb-6 inline-block text-sm text-[var(--color-sea-deep)] hover:underline">
-          ← Emplois du temps publics
-        </Link>
         <div className="surface-elevated rounded-3xl p-8">
-          <p className="font-display text-2xl font-semibold text-[var(--color-ink)]">EST Agadir</p>
-          <h1 className="mt-2 text-xl font-semibold text-[var(--color-ink-soft)]">Connexion personnel</h1>
+          <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Connexion personnel</h1>
           <p className="mt-2 text-sm text-slate-500">
             Enseignants, coordinateurs et administrateurs. Mot de passe local provisoire (hypothèse H7) —
             jamais le mot de passe de l’école.

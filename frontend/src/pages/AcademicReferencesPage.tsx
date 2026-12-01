@@ -1,5 +1,4 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/client';
 import { ConfirmDialog, FormField, StatusBadge } from '../components/admin/AdminComponents';
@@ -67,9 +66,11 @@ export default function AcademicReferencesPage() {
     create.mutate({ path, payload: values(new FormData(form)) }, { onSuccess: () => form.reset() });
   }
 
-  return <main className="mx-auto min-h-screen max-w-6xl px-4 py-8 sm:px-6">
-    <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
-      <div><Link to="/app" className="text-sm font-medium text-sky-800 hover:underline">← Tableau de bord</Link><p className="mt-4 text-sm font-medium text-sky-700">Administration</p><h1 className="mt-1 text-3xl font-semibold text-slate-950">Référentiels académiques</h1><p className="mt-2 text-sm text-slate-600">Départements, filières, années universitaires et parcours annuels.</p></div>
+  return <div className="mx-auto max-w-6xl">
+    <header className="mb-7">
+      <p className="text-sm font-medium text-sky-700">Administration</p>
+      <h1 className="mt-1 text-3xl font-semibold text-slate-950">Référentiels académiques</h1>
+      <p className="mt-2 text-sm text-slate-600">Départements, filières, années universitaires et parcours annuels.</p>
     </header>
     {error && <p role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {references.isPending && <p className="text-slate-600">Chargement des référentiels…</p>}
@@ -117,7 +118,7 @@ export default function AcademicReferencesPage() {
       </Section>
     </div>}
     <div className="mt-5"><ScheduleGridsSection grids={grids.data ?? []} busy={edit.isPending} onSave={(id, payload) => edit.mutate({ path: id ? `/api/admin/schedule-grids/${id}` : '/api/admin/schedule-grids', payload, method: id ? 'put' : 'post' })} />{grids.isError && <p role="alert" className="mt-2 text-sm text-red-800">Impossible de charger les grilles horaires.</p>}</div>
-  </main>;
+  </div>;
 }
 
 function StatusButton({ active, busy, onClick }: { active: boolean; busy: boolean; onClick: () => void }) {

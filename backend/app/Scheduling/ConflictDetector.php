@@ -64,12 +64,18 @@ class ConflictDetector
                 && $candidate->room !== null
                 && $existing->room !== null
                 && $this->sameId($candidate->room->id, $existing->room->id)) {
+                $roomName = $candidate->room->name ?: (string) $candidate->room->id;
                 $this->append($conflicts, new Conflict(
                     self::ROOM,
                     $candidate->room->id,
                     $existing->id,
                     $overlapPeriod,
-                    sprintf('La salle %s est déjà réservée sur cette plage.', $candidate->room->name ?: (string) $candidate->room->id),
+                    sprintf(
+                        'La salle %s est déjà réservée %s%s.',
+                        $roomName,
+                        $this->describePeriod($overlapPeriod),
+                        $this->againstSummary($existing),
+                    ),
                 ));
             }
 
@@ -80,7 +86,12 @@ class ConflictDetector
                         $teacherId,
                         $existing->id,
                         $overlapPeriod,
-                        sprintf('L’enseignant %s a déjà une séance sur cette plage.', $teacherId),
+                        sprintf(
+                            'L’enseignant %s a déjà une séance %s%s.',
+                            $this->teacherLabel($candidate, $existing, $teacherId),
+                            $this->describePeriod($overlapPeriod),
+                            $this->againstSummary($existing),
+                        ),
                     ));
                 }
             }
@@ -88,12 +99,18 @@ class ConflictDetector
             foreach ($candidate->groups as $candidateGroup) {
                 foreach ($existing->groups as $existingGroup) {
                     if ($this->groupsRelated($candidateGroup, $existingGroup)) {
+                        $groupName = $candidateGroup->name ?: (string) $candidateGroup->id;
                         $this->append($conflicts, new Conflict(
                             self::GROUP,
                             $candidateGroup->id,
                             $existing->id,
                             $overlapPeriod,
-                            sprintf('Le groupe %s ou un groupe parent/enfant est déjà occupé sur cette plage.', $candidateGroup->name ?: (string) $candidateGroup->id),
+                            sprintf(
+                                'Le groupe %s (ou un groupe parent/enfant) est déjà occupé %s%s.',
+                                $groupName,
+                                $this->describePeriod($overlapPeriod),
+                                $this->againstSummary($existing),
+                            ),
                         ));
                     }
                 }
@@ -209,10 +226,69 @@ class ConflictDetector
                     $slot->teacherId,
                     null,
                     $availabilityPeriod,
-                    sprintf('L’enseignant %s est indisponible sur cette plage.', $slot->teacherId),
+                    sprintf(
+                        'L’enseignant %s est indisponible %s.',
+                        $this->teacherLabel($candidate, null, $slot->teacherId),
+                        $this->describePeriod($availabilityPeriod),
+                    ),
                 ));
             }
         }
+    }
+
+    private function teacherLabel(CandidateSession $candidate, ?CandidateSession $existing, int|string $teacherId): string
+    {
+        $key = (string) $teacherId;
+        if (($candidate->teacherNames[$key] ?? '') !== '') {
+            return $candidate->teacherNames[$key];
+        }
+        if ($existing && ($existing->teacherNames[$key] ?? '') !== '') {
+            return $existing->teacherNames[$key];
+        }
+
+        return $key;
+    }
+
+    private function againstSummary(CandidateSession $existing): string
+    {
+        return $existing->summary !== '' ? ' (en conflit avec : '.$existing->summary.')' : '';
+    }
+
+    /** @param array<string, string|int|null> $period */
+    private function describePeriod(array $period): string
+    {
+        $start = (string) ($period['start_time'] ?? '');
+        $end = (string) ($period['end_time'] ?? '');
+        $range = ($start !== '' && $end !== '') ? $start.'–'.$end : '';
+
+        if (! empty($period['date'])) {
+            return trim('le '.$period['date'].($range !== '' ? ' '.$range : ''));
+        }
+
+        $weekdays = [
+            1 => 'lundi',
+            2 => 'mardi',
+            3 => 'mercredi',
+            4 => 'jeudi',
+            5 => 'vendredi',
+            6 => 'samedi',
+            7 => 'dimanche',
+        ];
+        $weekday = isset($period['weekday']) ? ($weekdays[(int) $period['weekday']] ?? null) : null;
+        $parts = [];
+        if ($weekday) {
+            $parts[] = 'le '.$weekday;
+        }
+        if ($range !== '') {
+            $parts[] = $range;
+        }
+        $from = $period['valid_from'] ?? null;
+        $to = $period['valid_to'] ?? null;
+        if ($from || $to) {
+            $parts[] = sprintf('(valable %s → %s)', $from ?: '…', $to ?: '…');
+        }
+
+        return $parts !== [] ? implode(' ', $parts) : 'sur cette plage';
     }
 
     /** @param list<CalendarSuspensionPeriod> $periods

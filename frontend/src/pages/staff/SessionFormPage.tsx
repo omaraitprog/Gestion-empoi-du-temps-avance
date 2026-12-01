@@ -48,7 +48,32 @@ type VersionRow = {
   status: string;
 };
 
-type Conflict = { type: string; message: string; severity?: string };
+type Conflict = {
+  type: string;
+  label?: string;
+  message: string;
+  severity?: string;
+  period?: Record<string, string | number | null>;
+  period_label?: string;
+  resource_id?: string | number | null;
+  session_id?: string | null;
+};
+
+const conflictTypeLabels: Record<string, string> = {
+  room: 'Salle',
+  teacher: 'Enseignant',
+  group: 'Groupe',
+  group_hierarchy: 'Hiérarchie de groupes',
+  unavailability: 'Indisponibilité',
+  capacity: 'Capacité',
+  capacity_warning: 'Capacité (avertissement)',
+  room_type: 'Type de salle',
+  resource_busy: 'Ressource occupée',
+};
+
+function conflictTitle(conflict: Conflict): string {
+  return conflict.label ?? conflictTypeLabels[conflict.type] ?? conflict.type;
+}
 
 function apiError(error: unknown, fallback: string) {
   const data = (error as {
@@ -68,6 +93,7 @@ export default function SessionFormPage() {
   const [mode, setMode] = useState<'onsite' | 'online'>('onsite');
   const [recurring, setRecurring] = useState(true);
   const [shared, setShared] = useState(false);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [checked, setChecked] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -128,16 +154,28 @@ export default function SessionFormPage() {
     [refs.data?.modules, selectedTrackId],
   );
   const groups = useMemo(() => {
-    const all = (refs.data?.groups ?? []).filter((group) => group.active);
+    const all = (refs.data?.groups ?? []).filter((group) => group.active !== false);
     if (shared && isAdmin) return all;
-    return all.filter((group) => group.annual_track_id === selectedTrackId);
+    if (selectedTrackId == null) return [];
+    return all.filter((group) => Number(group.annual_track_id) === Number(selectedTrackId));
   }, [isAdmin, refs.data?.groups, selectedTrackId, shared]);
-  const rooms = useMemo(() => (refs.data?.rooms ?? []).filter((room) => room.active), [refs.data?.rooms]);
+
+  const selectableGroupIds = useMemo(
+    () => new Set(groups.map((group) => group.public_id).filter(Boolean)),
+    [groups],
+  );
+
+  const effectiveGroupIds = useMemo(
+    () => selectedGroupIds.filter((id) => selectableGroupIds.has(id)),
+    [selectedGroupIds, selectableGroupIds],
+  );
+
+  const rooms = useMemo(() => (refs.data?.rooms ?? []).filter((room) => room.active !== false), [refs.data?.rooms]);
   const teachers = useMemo(
     () =>
       (refs.data?.staff ?? []).filter(
         (person) =>
-          person.active &&
+          person.active !== false &&
           person.roles.some((role) => role.role === 'teacher') &&
           (isAdmin ||
             person.roles.some(
@@ -149,13 +187,22 @@ export default function SessionFormPage() {
 
   const activeVersionId = versionId || draftVersions[0]?.id || '';
 
+  function toggleGroup(groupId: string) {
+    setSelectedGroupIds((current) =>
+      current.includes(groupId) ? current.filter((id) => id !== groupId) : [...current, groupId],
+    );
+    setChecked(false);
+    setSaved(false);
+    setPayload(null);
+  }
+
   function buildPayload(form: FormData): Record<string, unknown> | null {
     if (!activeVersionId) {
       setError('Créez d’abord un brouillon de version pour ce parcours (menu Versions).');
       return null;
     }
 
-    const groupIds = form.getAll('group_ids').map(String).filter(Boolean);
+    const groupIds = effectiveGroupIds;
     if (groupIds.length === 0) {
       setError('Sélectionnez au moins un groupe.');
       return null;
@@ -276,6 +323,7 @@ export default function SessionFormPage() {
               onChange={(e) => {
                 setTrackPublicId(e.target.value);
                 setVersionId('');
+                setSelectedGroupIds([]);
                 setChecked(false);
                 setSaved(false);
                 setPayload(null);
@@ -352,7 +400,17 @@ export default function SessionFormPage() {
 
         {isAdmin && (
           <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={shared}
+              onChange={(e) => {
+                setShared(e.target.checked);
+                setSelectedGroupIds([]);
+                setChecked(false);
+                setSaved(false);
+                setPayload(null);
+              }}
+            />
             Séance partagée entre départements (admin uniquement)
           </label>
         )}
@@ -402,16 +460,53 @@ export default function SessionFormPage() {
               </Field>
             </>
           )}
-          <Field label="Groupes">
-            <Select name="group_ids" multiple size={4} required>
-              {groups.map((group) => (
-                <option key={group.public_id} value={group.public_id}>
-                  {group.name}
-                  {group.annual_track?.program?.code ? ` · ${group.annual_track.program.code}` : ''}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium text-[var(--color-ink-soft)]">Groupes</p>
+            <p className="text-xs text-slate-500">
+              {effectiveGroupIds.length === 0
+                ? 'Aucun groupe sélectionné'
+                : `${effectiveGroupIds.length} groupe${effectiveGroupIds.length > 1 ? 's' : ''} sélectionné${effectiveGroupIds.length > 1 ? 's' : ''}`}
+            </p>
+          </div>
+          {groups.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[var(--color-line)] px-3 py-4 text-sm text-slate-500">
+              Aucun groupe disponible pour ce parcours.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Sélection des groupes">
+              {groups.map((group) => {
+                const selected = effectiveGroupIds.includes(group.public_id);
+                return (
+                  <label
+                    key={group.public_id}
+                    className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 text-sm transition ${
+                      selected
+                        ? 'border-[var(--color-sea)] bg-[var(--color-sea-light)]/60'
+                        : 'border-[var(--color-line)] bg-white hover:border-[var(--color-sea)]/40'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 accent-[var(--color-sea)]"
+                      checked={selected}
+                      onChange={() => toggleGroup(group.public_id)}
+                    />
+                    <span>
+                      <span className="font-medium text-[var(--color-ink)]">{group.name}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">
+                        {group.kind}
+                        {group.annual_track?.program?.code ? ` · ${group.annual_track.program.code}` : ''}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          <p className="text-xs text-slate-500">Cliquez pour sélectionner un ou plusieurs groupes. Un parent et son descendant ne peuvent pas être choisis ensemble.</p>
         </div>
         <Field label="Notes">
           <Textarea name="notes" placeholder="Optionnel" />
@@ -425,11 +520,23 @@ export default function SessionFormPage() {
 
         {checked && conflicts.length > 0 && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900" role="alert">
-            <p className="font-medium">Conflits détectés — enregistrement bloqué</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
+            <p className="font-medium">
+              {conflicts.length} conflit{conflicts.length > 1 ? 's' : ''} détecté
+              {conflicts.length > 1 ? 's' : ''} — enregistrement bloqué
+            </p>
+            <ul className="mt-3 space-y-3">
               {conflicts.map((conflict, index) => (
-                <li key={`${conflict.type}-${index}`}>
-                  <strong>{conflict.type}</strong> — {conflict.message}
+                <li
+                  key={`${conflict.type}-${conflict.resource_id ?? ''}-${conflict.session_id ?? ''}-${index}`}
+                  className="rounded-lg border border-red-200/80 bg-white/70 px-3 py-2"
+                >
+                  <p className="font-semibold text-red-950">{conflictTitle(conflict)}</p>
+                  <p className="mt-1">{conflict.message}</p>
+                  {conflict.period_label && (
+                    <p className="mt-1 text-xs uppercase tracking-wide text-red-800/80">
+                      Plage : {conflict.period_label}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>

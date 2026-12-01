@@ -147,6 +147,10 @@ class SessionController extends Controller
         })->values()->all();
         $owner = $version->annualTrack;
 
+        $teacherNames = $teachers
+            ->mapWithKeys(fn (User $teacher) => [(string) $teacher->public_id => (string) $teacher->name])
+            ->all();
+
         return new CandidateSession(
             id: $id,
             kind: $data['kind'], category: $data['category'],
@@ -157,6 +161,8 @@ class SessionController extends Controller
             room: $room ? new CandidateRoom($room->public_id, $room->capacity, $room->type, $room->name) : null,
             type: $data['type'], ownerTrackId: $owner->id, ownerDepartmentId: $owner->program->department_id,
             ownerVersionId: $version->id,
+            teacherNames: $teacherNames,
+            summary: trim(($module->title ? $module->title.' · ' : '').$owner->program->code),
         );
     }
 
@@ -181,9 +187,18 @@ class SessionController extends Controller
             if ($departmentIds->count() === 1 && $actor->hasRole(UserRole::COORDINATOR, $conflictDepartmentId)) {
                 $visible[] = $conflict->toArray();
             } else {
+                $periodLabel = Conflict::periodLabel($conflict->period);
                 $visible[] = [
-                    'type' => 'resource_busy', 'resource_id' => null, 'session_id' => null,
-                    'period' => $conflict->period, 'message' => 'Ressource occupée à cette heure.', 'severity' => Conflict::SEVERITY_ERROR,
+                    'type' => 'resource_busy',
+                    'label' => Conflict::labelFor('resource_busy'),
+                    'resource_id' => null,
+                    'session_id' => null,
+                    'period' => $conflict->period,
+                    'period_label' => $periodLabel,
+                    'message' => $periodLabel !== ''
+                        ? 'Ressource occupée '.$periodLabel.' (détail masqué : autre département).'
+                        : 'Ressource occupée à cette heure (détail masqué : autre département).',
+                    'severity' => Conflict::SEVERITY_ERROR,
                 ];
             }
         }

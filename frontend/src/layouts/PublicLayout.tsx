@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { hasRole, primaryWorkspace } from '../lib/roles';
+import { MenuIcon } from '../components/ui/MenuIcon';
 
 const links = [
   { to: '/calendrier', label: 'Calendrier' },
@@ -10,45 +12,62 @@ const links = [
 
 export default function PublicLayout() {
   const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
   const staff = user && (hasRole(user, 'admin') || hasRole(user, 'coordinator') || hasRole(user, 'teacher'));
+  const student = user && hasRole(user, 'student');
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [menuOpen]);
+
+  function closeMenu() {
+    setMenuOpen(false);
+  }
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-[var(--color-line)]/80 bg-[var(--color-foam)]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-8">
-            <NavLink to="/calendrier" className="group">
-              <p className="font-display text-xl font-semibold tracking-tight text-[var(--color-ink)] transition group-hover:text-[var(--color-sea)]">
-                EST Agadir
-              </p>
-              <p className="text-xs text-slate-500">Emplois du temps</p>
-            </NavLink>
-            <nav className="hidden items-center gap-1 md:flex">
-              {links.map((link) => (
-                <NavLink
-                  key={link.to}
-                  to={link.to}
-                  className={({ isActive }) =>
-                    `rounded-lg px-3 py-2 text-sm transition ${
-                      isActive
-                        ? 'bg-[var(--color-sea-light)] font-medium text-[var(--color-sea-deep)]'
-                        : 'text-slate-600 hover:bg-[var(--color-sand-deep)]/50'
-                    }`
-                  }
-                >
-                  {link.label}
-                </NavLink>
-              ))}
-            </nav>
-          </div>
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-[var(--color-line)]/80 bg-[var(--color-foam)]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <NavLink to="/calendrier" className="group" onClick={closeMenu}>
+            <p className="font-display text-xl font-semibold tracking-tight text-[var(--color-ink)] transition group-hover:text-[var(--color-sea)]">
+              EST Agadir
+            </p>
+            <p className="text-xs text-slate-500">Emplois du temps</p>
+          </NavLink>
 
-          <div className="flex items-center gap-2">
+          <nav className="hidden items-center gap-1 md:flex">
+            {links.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-2 text-sm transition ${
+                    isActive
+                      ? 'bg-[var(--color-sea-light)] font-medium text-[var(--color-sea-deep)]'
+                      : 'text-slate-600 hover:bg-[var(--color-sand-deep)]/50'
+                  }`
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="hidden items-center gap-2 md:flex">
             {user ? (
               <>
-                {hasRole(user, 'student') && (
-                  <span className="hidden rounded-xl bg-[var(--color-sea-light)] px-3 py-2 text-xs font-medium text-[var(--color-sea-deep)] sm:inline">
+                {student && (
+                  <span className="rounded-xl bg-[var(--color-sea-light)] px-3 py-2 text-xs font-medium text-[var(--color-sea-deep)]">
                     Étudiant · {user.email}
-                    {user.demo ? ' (démo)' : ''}
                   </span>
                 )}
                 {staff && (
@@ -84,23 +103,120 @@ export default function PublicLayout() {
               </>
             )}
           </div>
+
+          <button
+            type="button"
+            className="inline-flex items-center justify-center rounded-xl border border-[var(--color-line)] bg-white p-2.5 text-[var(--color-ink)] md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="public-mobile-menu"
+            aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <MenuIcon open={menuOpen} />
+          </button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto border-t border-[var(--color-line)]/60 px-4 py-2 md:hidden">
-          {links.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              className={({ isActive }) =>
-                `whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${
-                  isActive ? 'bg-[var(--color-sea-light)] text-[var(--color-sea-deep)]' : 'text-slate-600'
-                }`
-              }
-            >
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
       </header>
+
+      {/* Panneau mobile */}
+      <div
+        className={`fixed inset-0 z-50 md:hidden ${menuOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
+        aria-hidden={!menuOpen}
+      >
+        <button
+          type="button"
+          className={`absolute inset-0 bg-[var(--color-ink)]/40 transition ${menuOpen ? 'opacity-100' : 'opacity-0'}`}
+          aria-label="Fermer le menu"
+          onClick={closeMenu}
+        />
+        <aside
+          id="public-mobile-menu"
+          className={`absolute right-0 top-0 flex h-full w-[min(20rem,88vw)] flex-col border-l border-[var(--color-line)] bg-[var(--color-foam)] shadow-xl transition-transform duration-200 ${
+            menuOpen ? 'translate-x-0' : 'translate-x-full'
+          }`}
+        >
+          <div className="flex items-center justify-between border-b border-[var(--color-line)] px-4 py-4">
+            <div>
+              <p className="font-display text-lg font-semibold text-[var(--color-ink)]">Menu</p>
+              <p className="text-xs text-slate-500">Navigation</p>
+            </div>
+            <button
+              type="button"
+              className="rounded-xl border border-[var(--color-line)] bg-white p-2.5"
+              aria-label="Fermer le menu"
+              onClick={closeMenu}
+            >
+              <MenuIcon open />
+            </button>
+          </div>
+          <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+            {links.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                onClick={closeMenu}
+                className={({ isActive }) =>
+                  `block rounded-xl px-3 py-3 text-sm ${
+                    isActive
+                      ? 'bg-[var(--color-sea-light)] font-medium text-[var(--color-sea-deep)]'
+                      : 'text-slate-700 hover:bg-[var(--color-sand-deep)]/50'
+                  }`
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="space-y-2 border-t border-[var(--color-line)] p-4">
+            {user ? (
+              <>
+                {student && (
+                  <p className="rounded-xl bg-[var(--color-sea-light)] px-3 py-2 text-xs font-medium text-[var(--color-sea-deep)]">
+                    Étudiant · {user.email}
+                  </p>
+                )}
+                {staff && (
+                  <NavLink
+                    to={primaryWorkspace(user)}
+                    onClick={closeMenu}
+                    className="block rounded-xl bg-[var(--color-sea-light)] px-3 py-3 text-center text-sm font-medium text-[var(--color-sea-deep)]"
+                  >
+                    Espace personnel
+                  </NavLink>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    void logout();
+                  }}
+                  className="w-full rounded-xl border border-[var(--color-line)] bg-white px-3 py-3 text-sm"
+                >
+                  Déconnexion
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink
+                  to="/connexion-etudiant"
+                  onClick={closeMenu}
+                  className="block rounded-xl border border-[var(--color-line)] bg-white px-3 py-3 text-center text-sm"
+                >
+                  Connexion étudiant
+                </NavLink>
+                <NavLink
+                  to="/login"
+                  onClick={closeMenu}
+                  className="block rounded-xl bg-[var(--color-ink)] px-3 py-3 text-center text-sm font-medium text-white"
+                >
+                  Connexion personnel
+                </NavLink>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <div className="h-[4.5rem]" aria-hidden />
 
       <Outlet />
 

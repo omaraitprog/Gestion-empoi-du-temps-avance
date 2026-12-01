@@ -214,7 +214,7 @@ class VersionWorkflowController extends Controller
     {
         return $version->sessions()->with([
             'version.annualTrack.program', 'groups.annualTrack.program', 'groups.parent',
-            'teachers', 'room',
+            'teachers', 'room', 'module',
         ])->orderBy('id')->get();
     }
 

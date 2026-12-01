@@ -80,3 +80,13 @@ php artisan migrate:fresh --seed
 ```
 
 Cette commande efface la base locale.
+
+## Tester tous les conflits
+
+Après le seed principal :
+
+```powershell
+php artisan db:seed --class=ConflictScenariosSeeder
+```
+
+Cela crée un brouillon GLIN « Scénarios de test des conflits », des séances occupantes, une salle « Salle Capacité 5 », un groupe sans effectif et des indisponibilités. Le pas-à-pas UI est dans [`docs/CONFLICT_TESTING.md`](CONFLICT_TESTING.md).

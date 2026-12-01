@@ -10,6 +10,7 @@ class CandidateSession
     /**
      * @param  list<CandidateGroup>  $groups
      * @param  list<int|string>  $teacherIds
+     * @param  array<string, string>  $teacherNames  public_id => nom d’affichage
      */
     public function __construct(
         public readonly int|string|null $id,
@@ -29,6 +30,8 @@ class CandidateSession
         public readonly int|string|null $ownerTrackId = null,
         public readonly int|string|null $ownerDepartmentId = null,
         public readonly int|string|null $ownerVersionId = null,
+        public readonly array $teacherNames = [],
+        public readonly string $summary = '',
     ) {}
 
     public static function fromModel(TimetableSession $session): self
@@ -39,6 +42,7 @@ class CandidateSession
             'groups.parent',
             'teachers',
             'room',
+            'module',
         ]);
 
         $groups = $session->groups->map(function (StudentGroup $group): CandidateGroup {
@@ -66,6 +70,14 @@ class CandidateSession
             ? new CandidateRoom($session->room->public_id, $session->room->capacity, $session->room->type, $session->room->name)
             : null;
 
+        $teacherNames = $session->teachers
+            ->mapWithKeys(fn ($teacher) => [(string) $teacher->public_id => (string) $teacher->name])
+            ->all();
+
+        $programCode = $session->version->annualTrack->program->code;
+        $moduleTitle = $session->module?->title;
+        $summary = trim(($moduleTitle ? $moduleTitle.' · ' : '').$programCode);
+
         return new self(
             id: $session->public_id,
             kind: $session->kind,
@@ -84,6 +96,8 @@ class CandidateSession
             ownerTrackId: $session->version->annualTrack->id,
             ownerDepartmentId: $session->version->annualTrack->program->department_id,
             ownerVersionId: $session->timetable_version_id,
+            teacherNames: $teacherNames,
+            summary: $summary,
         );
     }
 

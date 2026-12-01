@@ -23,72 +23,111 @@ import DepartmentUnavailabilitiesPage from './pages/coordinator/DepartmentUnavai
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/connexion-etudiant" element={<PublicLayout />}>
-        <Route index element={<StudentLoginPage />} />
-      </Route>
-
       <Route element={<PublicLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/connexion-etudiant" element={<StudentLoginPage />} />
         <Route path="/calendrier" element={<TimetablePage />} />
         <Route path="/avis" element={<AnnouncementsPage />} />
         <Route path="/planning-ds" element={<ExamPlanningPage />} />
       </Route>
 
       <Route
-        path="/app"
         element={
           <ProtectedRoute>
             <AppShell />
           </ProtectedRoute>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route path="/app" element={<DashboardPage />} />
         <Route
-          path="mon-planning"
-          element={<RoleRoute roles={['teacher']}><TeacherPlanningPage /></RoleRoute>}
+          path="/app/mon-planning"
+          element={
+            <RoleRoute roles={['teacher']}>
+              <TeacherPlanningPage />
+            </RoleRoute>
+          }
         />
         <Route
-          path="indisponibilites"
-          element={<RoleRoute roles={['teacher']}><UnavailabilityPage /></RoleRoute>}
+          path="/app/indisponibilites"
+          element={
+            <RoleRoute roles={['teacher']}>
+              <UnavailabilityPage />
+            </RoleRoute>
+          }
         />
         <Route
-          path="avis/proposer"
-          element={<RoleRoute roles={['teacher']}><ProposeAnnouncementPage /></RoleRoute>}
+          path="/app/avis/proposer"
+          element={
+            <RoleRoute roles={['teacher']}>
+              <ProposeAnnouncementPage />
+            </RoleRoute>
+          }
         />
         <Route
-          path="seances/nouvelle"
-          element={<RoleRoute roles={['admin', 'coordinator']}><SessionFormPage /></RoleRoute>}
+          path="/app/seances/nouvelle"
+          element={
+            <RoleRoute roles={['admin', 'coordinator']}>
+              <SessionFormPage />
+            </RoleRoute>
+          }
         />
         <Route
-          path="versions"
-          element={<RoleRoute roles={['admin', 'coordinator']}><VersionsPage /></RoleRoute>}
+          path="/app/versions"
+          element={
+            <RoleRoute roles={['admin', 'coordinator']}>
+              <VersionsPage />
+            </RoleRoute>
+          }
         />
         <Route
-          path="avis/validation"
-          element={<RoleRoute roles={['admin', 'coordinator']}><AnnouncementsQueuePage /></RoleRoute>}
+          path="/app/avis/validation"
+          element={
+            <RoleRoute roles={['admin', 'coordinator']}>
+              <AnnouncementsQueuePage />
+            </RoleRoute>
+          }
         />
         <Route
-          path="periodes"
-          element={<RoleRoute roles={['admin', 'coordinator']}><PeriodsPage /></RoleRoute>}
+          path="/app/periodes"
+          element={
+            <RoleRoute roles={['admin', 'coordinator']}>
+              <PeriodsPage />
+            </RoleRoute>
+          }
         />
         <Route
-          path="indisponibilites-departement"
-          element={<RoleRoute roles={['coordinator', 'admin']}><DepartmentUnavailabilitiesPage /></RoleRoute>}
+          path="/app/indisponibilites-departement"
+          element={
+            <RoleRoute roles={['coordinator', 'admin']}>
+              <DepartmentUnavailabilitiesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/admin/referentiels"
+          element={
+            <RoleRoute roles={['admin']}>
+              <AdminReferencesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/admin/comptes"
+          element={
+            <RoleRoute roles={['admin']}>
+              <StaffAccountsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/coordinateur/referentiels"
+          element={
+            <RoleRoute roles={['coordinator', 'admin']}>
+              <CoordinatorReferencesPage />
+            </RoleRoute>
+          }
         />
       </Route>
-
-      <Route
-        path="/admin/referentiels"
-        element={<RoleRoute roles={['admin']}><AdminReferencesPage /></RoleRoute>}
-      />
-      <Route
-        path="/admin/comptes"
-        element={<RoleRoute roles={['admin']}><StaffAccountsPage /></RoleRoute>}
-      />
-      <Route
-        path="/coordinateur/referentiels"
-        element={<RoleRoute roles={['coordinator', 'admin']}><CoordinatorReferencesPage /></RoleRoute>}
-      />
 
       <Route path="/" element={<Navigate to="/calendrier" replace />} />
       <Route path="*" element={<Navigate to="/calendrier" replace />} />

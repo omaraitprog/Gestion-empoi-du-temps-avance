@@ -31,6 +31,19 @@ type ApiVersion = {
   author: string | null;
 };
 
+type ApiConflict = {
+  type: string;
+  label?: string;
+  message: string;
+  period_label?: string;
+  candidate_session_id?: string;
+};
+
+function extractConflicts(error: unknown): ApiConflict[] {
+  const data = (error as { response?: { data?: { conflicts?: ApiConflict[] } } }).response?.data;
+  return Array.isArray(data?.conflicts) ? data.conflicts : [];
+}
+
 function apiError(error: unknown, fallback: string) {
   const data = (error as { response?: { data?: { message?: string; conflicts?: unknown[] } } }).response?.data;
   if (data?.conflicts) return 'La version contient des conflits et ne peut pas changer d’état.';
@@ -49,6 +62,7 @@ export default function VersionsPage() {
   const [effectiveFrom, setEffectiveFrom] = useState('');
   const [refuseReason, setRefuseReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [conflicts, setConflicts] = useState<ApiConflict[]>([]);
 
   const tracks = useQuery({
     queryKey: ['version-tracks', isAdmin ? 'admin' : 'coordinator'],
@@ -72,18 +86,26 @@ export default function VersionsPage() {
       api.post('/api/versions', payload),
     onSuccess: async () => {
       setError(null);
+      setConflicts([]);
       await client.invalidateQueries({ queryKey: ['versions'] });
     },
-    onError: (err) => setError(apiError(err, 'Impossible de créer le brouillon.')),
+    onError: (err) => {
+      setConflicts(extractConflicts(err));
+      setError(apiError(err, 'Impossible de créer le brouillon.'));
+    },
   });
 
   const submit = useMutation({
     mutationFn: (id: string) => api.post(`/api/versions/${id}/submit`),
     onSuccess: async () => {
       setError(null);
+      setConflicts([]);
       await client.invalidateQueries({ queryKey: ['versions'] });
     },
-    onError: (err) => setError(apiError(err, 'Soumission impossible.')),
+    onError: (err) => {
+      setConflicts(extractConflicts(err));
+      setError(apiError(err, 'Soumission impossible.'));
+    },
   });
 
   const publish = useMutation({
@@ -91,12 +113,16 @@ export default function VersionsPage() {
       api.post(`/api/versions/${id}/publish`, { effective_from, reason }),
     onSuccess: async () => {
       setError(null);
+      setConflicts([]);
       setPublishId(null);
       setReason('');
       setEffectiveFrom('');
       await client.invalidateQueries({ queryKey: ['versions'] });
     },
-    onError: (err) => setError(apiError(err, 'Publication impossible.')),
+    onError: (err) => {
+      setConflicts(extractConflicts(err));
+      setError(apiError(err, 'Publication impossible.'));
+    },
   });
 
   const refuse = useMutation({
@@ -104,11 +130,15 @@ export default function VersionsPage() {
       api.post(`/api/versions/${id}/reject`, { comment }),
     onSuccess: async () => {
       setError(null);
+      setConflicts([]);
       setRefuseId(null);
       setRefuseReason('');
       await client.invalidateQueries({ queryKey: ['versions'] });
     },
-    onError: (err) => setError(apiError(err, 'Refus impossible.')),
+    onError: (err) => {
+      setConflicts(extractConflicts(err));
+      setError(apiError(err, 'Refus impossible.'));
+    },
   });
 
   const visible = versions.data ?? [];
@@ -178,9 +208,24 @@ export default function VersionsPage() {
       )}
 
       {error && (
-        <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-          {error}
-        </p>
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-900" role="alert">
+          <p className="font-medium">{error}</p>
+          {conflicts.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {conflicts.map((conflict, index) => (
+                <li key={`${conflict.type}-${conflict.candidate_session_id ?? ''}-${index}`} className="rounded-lg bg-white/70 px-3 py-2">
+                  <p className="font-semibold">{conflict.label ?? conflict.type}</p>
+                  <p className="mt-1">{conflict.message}</p>
+                  {conflict.period_label && (
+                    <p className="mt-1 text-xs uppercase tracking-wide text-red-800/80">
+                      Plage : {conflict.period_label}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       {versions.isError && (
         <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">

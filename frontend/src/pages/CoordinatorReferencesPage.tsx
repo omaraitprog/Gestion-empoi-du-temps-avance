@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/client';
 import { DataTable } from '../components/admin/AdminComponents';
@@ -45,11 +44,8 @@ export default function CoordinatorReferencesPage() {
   const data = query.data;
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-4 py-8 sm:px-6">
-      <Link to="/app" className="text-sm font-medium text-[var(--color-sea-deep)] hover:underline">
-        ← Tableau de bord
-      </Link>
-      <p className="mt-4 text-sm font-medium text-[var(--color-sea)]">Espace coordinateur</p>
+    <div className="mx-auto max-w-6xl">
+      <p className="text-sm font-medium text-[var(--color-sea)]">Espace coordinateur</p>
       <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--color-ink)]">Référentiels en lecture</h1>
       <p className="mt-2 text-sm text-slate-500">Structure de votre département — consultation seule (US-09).</p>
 
@@ -100,6 +96,6 @@ export default function CoordinatorReferencesPage() {
           </div>
         </>
       )}
-    </main>
+    </div>
   );
 }
