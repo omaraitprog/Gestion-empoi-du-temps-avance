@@ -211,21 +211,27 @@ export default function DashboardPage() {
     (staffRoles && (versions.isError || pendingAnnouncements.isError)) ||
     (teacherOnly && (teacherPlanning.isError || myAnnouncements.isError));
 
+  const spaceLabel = adminOnly
+    ? 'Administration'
+    : coordinatorOnly
+      ? `Espace coordinateur — ${coordDept}`
+      : teacherOnly
+        ? 'Espace enseignant'
+        : 'Espace personnel';
+
   return (
     <div>
-      <p className="text-sm font-medium text-[var(--color-sea)]">
-        {adminOnly
-          ? 'Administration'
-          : coordinatorOnly
-            ? `Espace coordinateur — ${coordDept}`
-            : teacherOnly
-              ? 'Espace enseignant'
-              : 'Espace personnel'}
-      </p>
-      <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--color-ink)]">Tableau de bord</h1>
-      <p className="mt-2 text-sm text-slate-500">
-        Bienvenue, {user?.name}. {user?.roles.length ? user.roles.map(formatRole).join(' · ') : 'Aucun droit.'}
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-[2rem]">
+            Tableau de bord
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            {spaceLabel} · Bienvenue, {user?.name}.{' '}
+            {user?.roles.length ? user.roles.map(formatRole).join(' · ') : 'Aucun droit.'}
+          </p>
+        </div>
+      </div>
 
       {loadError && (
         <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
@@ -238,19 +244,19 @@ export default function DashboardPage() {
           <Link
             key={card.to}
             to={card.to}
-            className="surface-elevated group rounded-2xl p-5 transition hover:-translate-y-0.5 hover:border-[var(--color-sea)]/35"
+            className="data-row group block p-5"
           >
             <div className="flex items-start justify-between gap-3">
-              <h2 className="font-semibold text-[var(--color-ink)] group-hover:text-[var(--color-sea-deep)]">
+              <h2 className="font-semibold text-[var(--color-ink)] group-hover:text-[var(--color-sea)]">
                 {card.title}
               </h2>
               {card.meta && (
-                <span className="rounded-md bg-[var(--color-sea-light)] px-2 py-0.5 text-xs font-medium text-[var(--color-sea-deep)]">
+                <span className="rounded-lg bg-[var(--color-sea-light)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-sea-deep)]">
                   {card.meta}
                 </span>
               )}
             </div>
-            <p className="mt-2 text-sm text-slate-500">{card.description}</p>
+            <p className="mt-2 text-sm text-slate-400">{card.description}</p>
           </Link>
         ))}
       </div>
@@ -259,16 +265,16 @@ export default function DashboardPage() {
         <section className="surface mt-8 rounded-2xl p-5">
           <h2 className="font-semibold">Dernières publications du département</h2>
           <ul className="mt-3 divide-y divide-[var(--color-line)]">
-            {versions.isPending && <li className="py-3 text-sm text-slate-500">Chargement…</li>}
+            {versions.isPending && <li className="py-3 text-sm text-slate-400">Chargement…</li>}
             {!versions.isPending && published.length === 0 && (
-              <li className="py-3 text-sm text-slate-500">Aucune version publiée.</li>
+              <li className="py-3 text-sm text-slate-400">Aucune version publiée.</li>
             )}
             {published.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <span className="font-medium">
                   {v.program} · v{v.number}
                 </span>
-                <span className="text-slate-500">
+                <span className="text-slate-400">
                   effet {v.effective_from ?? '—'} — {v.reason ?? '—'}
                 </span>
               </li>
@@ -277,7 +283,7 @@ export default function DashboardPage() {
           {drafts > 0 && (
             <p className="mt-3 text-sm">
               <Badge tone="warn">{drafts} brouillon(s)</Badge>{' '}
-              <Link to="/app/versions" className="font-medium text-[var(--color-sea-deep)] hover:underline">
+              <Link to="/app/versions" className="font-medium text-[var(--color-sea)] hover:underline">
                 à compléter
               </Link>
             </p>
@@ -287,18 +293,18 @@ export default function DashboardPage() {
         <section className="surface mt-8 rounded-2xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">Mes avis récents</h2>
-            <Link to="/app/avis/proposer" className="text-sm font-medium text-[var(--color-sea-deep)] hover:underline">
+            <Link to="/app/avis/proposer" className="text-sm font-medium text-[var(--color-sea)] hover:underline">
               Proposer un avis
             </Link>
           </div>
           {myAnnouncements.isPending ? (
-            <p className="mt-3 text-sm text-slate-500">Chargement…</p>
+            <p className="mt-3 text-sm text-slate-400">Chargement…</p>
           ) : myAvis.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">Aucun avis pour le moment.</p>
+            <p className="mt-3 text-sm text-slate-400">Aucun avis pour le moment.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-[var(--color-line)]">
+            <ul className="mt-3 space-y-3">
               {myAvis.slice(0, 5).map((avis) => (
-                <li key={avis.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <li key={avis.id} className="data-row flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                   <span className="max-w-xl truncate">{avis.body}</span>
                   <Badge
                     tone={
@@ -316,16 +322,16 @@ export default function DashboardPage() {
         <section className="surface mt-8 rounded-2xl p-5">
           <h2 className="font-semibold">Dernières publications</h2>
           <ul className="mt-3 divide-y divide-[var(--color-line)]">
-            {versions.isPending && <li className="py-3 text-sm text-slate-500">Chargement…</li>}
+            {versions.isPending && <li className="py-3 text-sm text-slate-400">Chargement…</li>}
             {!versions.isPending && published.length === 0 && (
-              <li className="py-3 text-sm text-slate-500">Aucune version publiée.</li>
+              <li className="py-3 text-sm text-slate-400">Aucune version publiée.</li>
             )}
             {published.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <span className="font-medium">
                   {v.program} · v{v.number}
                 </span>
-                <span className="text-slate-500">
+                <span className="text-slate-400">
                   effet {v.effective_from ?? '—'} — {v.reason ?? '—'}
                 </span>
               </li>

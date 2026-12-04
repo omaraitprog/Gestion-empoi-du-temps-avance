@@ -3,9 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasRole } from '../../lib/roles';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Field, Textarea } from '../../components/ui/Field';
+import PageHeader from '../../components/ui/PageHeader';
+import FilterTabs from '../../components/ui/FilterTabs';
+import DataTable from '../../components/ui/DataTable';
+import Pagination from '../../components/ui/Pagination';
+import StatusDot from '../../components/ui/StatusDot';
 import { announcementTypeLabels } from '../../data/demo';
 
 type ApiAnnouncement = {
@@ -18,6 +22,10 @@ type ApiAnnouncement = {
   author: { id: string; name: string };
   inter_department?: boolean;
 };
+
+type TabId = 'all' | 'local' | 'inter';
+
+const PAGE_SIZE = 6;
 
 function apiError(error: unknown, fallback: string) {
   const data = (error as { response?: { data?: { message?: string } } }).response?.data;
@@ -32,6 +40,9 @@ export default function AnnouncementsQueuePage() {
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<TabId>('all');
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ['announcements-queue'],
@@ -62,6 +73,16 @@ export default function AnnouncementsQueuePage() {
 
   const pending = useMemo(() => query.data ?? [], [query.data]);
 
+  const filtered = useMemo(() => {
+    if (tab === 'local') return pending.filter((item) => !item.inter_department);
+    if (tab === 'inter') return pending.filter((item) => item.inter_department);
+    return pending;
+  }, [pending, tab]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   function canValidate(item: ApiAnnouncement) {
     if (isAdmin) return true;
     if (item.inter_department) return false;
@@ -69,19 +90,33 @@ export default function AnnouncementsQueuePage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <p className="text-sm font-medium text-[var(--color-sea)]">
-        {isAdmin ? 'Administration' : isCoordinator ? 'Espace coordinateur' : 'Avis'}
-      </p>
-      <h1 className="font-display mt-1 text-3xl font-semibold">File de validation</h1>
-      <p className="mt-2 text-sm text-slate-500">
-        {pending.length} avis en attente.
-        {isAdmin
-          ? ' Vous pouvez valider n’importe quel avis, y compris inter-départements.'
-          : isCoordinator
-            ? ' Les avis inter-départements sont réservés à l’administrateur.'
-            : ''}
-      </p>
+    <div>
+      <PageHeader
+        title="File des avis"
+        countLabel={`${filtered.length} avis trouvé${filtered.length > 1 ? 's' : ''}.`}
+        description={
+          isAdmin
+            ? 'Vous pouvez valider n’importe quel avis, y compris inter-départements.'
+            : isCoordinator
+              ? 'Les avis inter-départements sont réservés à l’administrateur.'
+              : undefined
+        }
+      />
+
+      <div className="mt-6">
+        <FilterTabs
+          tabs={[
+            { id: 'all', label: 'Tous' },
+            { id: 'local', label: 'Département' },
+            { id: 'inter', label: 'Inter-départements' },
+          ]}
+          value={tab}
+          onChange={(id) => {
+            setTab(id);
+            setPage(1);
+          }}
+        />
+      </div>
 
       {error && (
         <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
@@ -94,44 +129,101 @@ export default function AnnouncementsQueuePage() {
         </p>
       )}
 
-      <ul className="mt-6 space-y-3">
-        {pending.length === 0 && !query.isLoading && (
-          <li className="rounded-2xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center text-sm text-slate-500">
-            Aucun avis à traiter.
-          </li>
-        )}
-        {pending.map((item) => {
-          const allowed = canValidate(item);
-          return (
-            <li key={item.id} className="surface rounded-2xl p-5">
-              <div className="flex flex-wrap gap-2">
-                <Badge tone="warn">Proposé</Badge>
-                <Badge tone="sea">{announcementTypeLabels[item.type]}</Badge>
-                {item.inter_department && <Badge tone="danger">Inter-départements</Badge>}
-              </div>
-              <p className="mt-3">{item.body}</p>
-              <p className="mt-2 text-sm text-slate-500">
-                {item.author.name} · {item.program} · {item.occurrence_date}
-              </p>
-
-              {allowed ? (
-                <div className="mt-4 flex gap-2">
-                  <Button type="button" disabled={validate.isPending} onClick={() => validate.mutate(item.id)}>
-                    Valider
-                  </Button>
-                  <Button type="button" variant="danger" onClick={() => setRejectId(item.id)}>
-                    Refuser
-                  </Button>
-                </div>
-              ) : (
-                <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                  Validation réservée à l’administrateur (séance partagée entre départements).
+      <DataTable
+        rows={pageRows}
+        selectedId={selectedId}
+        onSelect={(row) => setSelectedId(row.id === selectedId ? null : row.id)}
+        empty="Aucun avis à traiter."
+        columns={[
+          {
+            key: 'id',
+            header: 'Type',
+            render: (item, active) => (
+              <span className={`text-sm font-medium ${active ? 'text-white' : 'text-slate-500'}`}>
+                {announcementTypeLabels[item.type]}
+              </span>
+            ),
+          },
+          {
+            key: 'author',
+            header: 'Auteur',
+            render: (item, active) => (
+              <div>
+                <p className={`text-sm font-semibold ${active ? 'text-white' : 'text-[var(--color-ink)]'}`}>
+                  {item.author.name}
                 </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                <p className={`mt-0.5 text-xs ${active ? 'text-white/65' : 'text-slate-400'}`}>{item.program}</p>
+              </div>
+            ),
+          },
+          {
+            key: 'body',
+            header: 'Contenu',
+            render: (item, active) => (
+              <p className={`line-clamp-2 text-sm ${active ? 'text-white/85' : 'text-slate-500'}`}>{item.body}</p>
+            ),
+          },
+          {
+            key: 'date',
+            header: 'Date',
+            render: (item, active) => (
+              <span className={`text-sm ${active ? 'text-white/85' : 'text-slate-500'}`}>{item.occurrence_date}</span>
+            ),
+          },
+          {
+            key: 'status',
+            header: 'Statut',
+            render: (item, active) => (
+              <StatusDot
+                label={item.inter_department ? 'Inter-dép.' : 'Proposé'}
+                tone={item.inter_department ? 'danger' : 'pending'}
+                inverted={active}
+              />
+            ),
+          },
+          {
+            key: 'action',
+            header: 'Action',
+            render: (item, active) => {
+              const allowed = canValidate(item);
+              return (
+                <div className="flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+                  {allowed ? (
+                    <>
+                      <Button
+                        type="button"
+                        className={active ? '!bg-white !text-[var(--color-sea)] hover:!bg-white/90' : ''}
+                        disabled={validate.isPending}
+                        onClick={() => validate.mutate(item.id)}
+                      >
+                        Valider
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        className={active ? '!bg-white/20 !text-white hover:!bg-white/30' : ''}
+                        onClick={() => setRejectId(item.id)}
+                      >
+                        Refuser
+                      </Button>
+                    </>
+                  ) : (
+                    <span className={`text-xs ${active ? 'text-white/80' : 'text-slate-400'}`}>Réservé admin</span>
+                  )}
+                </div>
+              );
+            },
+          },
+        ]}
+      />
+
+      <Pagination
+        page={safePage}
+        pageCount={pageCount}
+        total={filtered.length}
+        pageSize={PAGE_SIZE}
+        onChange={setPage}
+      />
 
       {rejectId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/40 p-4">

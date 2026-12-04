@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasRole } from '../../lib/roles';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field';
+import PageHeader from '../../components/ui/PageHeader';
+import FilterTabs from '../../components/ui/FilterTabs';
+import DataTable from '../../components/ui/DataTable';
+import Pagination from '../../components/ui/Pagination';
+import StatusDot from '../../components/ui/StatusDot';
 import { versionStatusLabels, type DemoVersion } from '../../data/demo';
-
-const tone = { draft: 'neutral', submitted: 'warn', published: 'success', archived: 'neutral' } as const;
 
 type ApiTrack = {
   id: number;
@@ -39,6 +41,17 @@ type ApiConflict = {
   candidate_session_id?: string;
 };
 
+type TabId = 'all' | 'draft' | 'submitted' | 'published' | 'archived';
+
+const PAGE_SIZE = 6;
+
+const statusTone = {
+  draft: 'muted',
+  submitted: 'pending',
+  published: 'ok',
+  archived: 'muted',
+} as const;
+
 function extractConflicts(error: unknown): ApiConflict[] {
   const data = (error as { response?: { data?: { conflicts?: ApiConflict[] } } }).response?.data;
   return Array.isArray(data?.conflicts) ? data.conflicts : [];
@@ -63,6 +76,10 @@ export default function VersionsPage() {
   const [refuseReason, setRefuseReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<ApiConflict[]>([]);
+  const [tab, setTab] = useState<TabId>('all');
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
 
   const tracks = useQuery({
     queryKey: ['version-tracks', isAdmin ? 'admin' : 'coordinator'],
@@ -87,6 +104,7 @@ export default function VersionsPage() {
     onSuccess: async () => {
       setError(null);
       setConflicts([]);
+      setShowCreate(false);
       await client.invalidateQueries({ queryKey: ['versions'] });
     },
     onError: (err) => {
@@ -145,6 +163,15 @@ export default function VersionsPage() {
   const toPublish = useMemo(() => visible.filter((v) => v.status === 'submitted'), [visible]);
   const drafts = useMemo(() => visible.filter((v) => v.status === 'draft'), [visible]);
 
+  const filtered = useMemo(() => {
+    if (tab === 'all') return visible;
+    return visible.filter((v) => v.status === tab);
+  }, [visible, tab]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   function onCreateDraft(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -160,16 +187,39 @@ export default function VersionsPage() {
 
   return (
     <div>
-      <p className="text-sm font-medium text-[var(--color-sea)]">
-        {isAdmin ? 'Administration' : isCoordinator ? 'Espace coordinateur' : 'Publication'}
-      </p>
-      <h1 className="font-display mt-1 text-3xl font-semibold">Versions</h1>
-      <p className="mt-2 text-sm text-slate-500">
-        Brouillon → soumis → publié → archivé.
-        {isAdmin
-          ? ' Publiez avec motif et date d’effet, ou refusez pour renvoyer en brouillon.'
-          : ' Vous pouvez créer et soumettre ; la publication est réservée à l’administrateur.'}
-      </p>
+      <PageHeader
+        title="Versions"
+        countLabel={`${filtered.length} version${filtered.length > 1 ? 's' : ''} trouvée${filtered.length > 1 ? 's' : ''}.`}
+        description={
+          isAdmin
+            ? 'Publiez avec motif et date d’effet, ou refusez pour renvoyer en brouillon.'
+            : 'Vous pouvez créer et soumettre ; la publication est réservée à l’administrateur.'
+        }
+        actions={
+          (isCoordinator || isAdmin) && (
+            <Button type="button" onClick={() => setShowCreate((v) => !v)}>
+              {showCreate ? 'Fermer' : 'Nouveau brouillon'}
+            </Button>
+          )
+        }
+      />
+
+      <div className="mt-6">
+        <FilterTabs
+          tabs={[
+            { id: 'all', label: 'Toutes' },
+            { id: 'draft', label: 'Brouillons' },
+            { id: 'submitted', label: 'Soumises' },
+            { id: 'published', label: 'Publiées' },
+            { id: 'archived', label: 'Archivées' },
+          ]}
+          value={tab}
+          onChange={(id) => {
+            setTab(id);
+            setPage(1);
+          }}
+        />
+      </div>
 
       {isAdmin && toPublish.length > 0 && (
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -177,7 +227,7 @@ export default function VersionsPage() {
         </div>
       )}
 
-      {(isCoordinator || isAdmin) && (
+      {showCreate && (isCoordinator || isAdmin) && (
         <form className="surface mt-6 grid gap-3 rounded-2xl p-5 sm:grid-cols-2 lg:grid-cols-4" onSubmit={onCreateDraft}>
           <Field label="Parcours">
             <Select name="annual_track_id" required>
@@ -204,7 +254,7 @@ export default function VersionsPage() {
       )}
 
       {isCoordinator && (
-        <p className="mt-4 text-sm text-slate-500">{drafts.length} brouillon(s) à compléter dans votre département.</p>
+        <p className="mt-4 text-sm text-slate-400">{drafts.length} brouillon(s) à compléter dans votre département.</p>
       )}
 
       {error && (
@@ -233,52 +283,107 @@ export default function VersionsPage() {
         </p>
       )}
 
-      <div className="mt-6 space-y-3">
-        {visible.map((v) => (
-          <article key={v.id} className="surface flex flex-wrap items-start justify-between gap-4 rounded-2xl p-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-semibold">
+      <DataTable
+        rows={pageRows}
+        selectedId={selectedId}
+        onSelect={(row) => setSelectedId(row.id === selectedId ? null : row.id)}
+        empty="Aucune version pour ce filtre."
+        columns={[
+          {
+            key: 'id',
+            header: 'ID',
+            render: (v, active) => (
+              <span className={`text-sm font-medium ${active ? 'text-white' : 'text-slate-500'}`}>
+                #{String(v.number).padStart(2, '0')}
+              </span>
+            ),
+          },
+          {
+            key: 'program',
+            header: 'Parcours',
+            render: (v, active) => (
+              <div>
+                <p className={`text-sm font-semibold ${active ? 'text-white' : 'text-[var(--color-ink)]'}`}>
                   {v.program} · v{v.number}
-                </h2>
-                <Badge tone={tone[v.status]}>{versionStatusLabels[v.status]}</Badge>
+                </p>
+                <p className={`mt-0.5 text-xs ${active ? 'text-white/65' : 'text-slate-400'}`}>
+                  {v.author ?? '—'}
+                </p>
               </div>
-              <p className="mt-1 text-sm text-slate-500">
-                {v.author ?? '—'}
-                {v.effective_from ? ` · effet ${v.effective_from}` : ''}
-                {v.reason ? ` · ${v.reason}` : ''}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {v.status === 'draft' && (isCoordinator || isAdmin) && (
-                <Button type="button" variant="secondary" disabled={submit.isPending} onClick={() => submit.mutate(v.id)}>
-                  Soumettre
-                </Button>
-              )}
-              {isAdmin && v.status === 'submitted' && (
-                <>
-                  <Button type="button" onClick={() => setPublishId(v.id)}>
-                    Publier
+            ),
+          },
+          {
+            key: 'date',
+            header: 'Date / motif',
+            render: (v, active) => (
+              <div className={`text-sm ${active ? 'text-white/85' : 'text-slate-500'}`}>
+                <p>{v.effective_from ? `Effet ${v.effective_from}` : 'Sans date d’effet'}</p>
+                <p className={`truncate text-xs ${active ? 'text-white/65' : 'text-slate-400'}`}>
+                  {v.reason ?? '—'}
+                </p>
+              </div>
+            ),
+          },
+          {
+            key: 'status',
+            header: 'Statut',
+            render: (v, active) => (
+              <StatusDot label={versionStatusLabels[v.status]} tone={statusTone[v.status]} inverted={active} />
+            ),
+          },
+          {
+            key: 'action',
+            header: 'Action',
+            render: (v, active) => (
+              <div className="flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+                {v.status === 'draft' && (isCoordinator || isAdmin) && (
+                  <Button
+                    type="button"
+                    variant={active ? 'secondary' : 'secondary'}
+                    className={active ? '!border-white/30 !bg-white/15 !text-white hover:!bg-white/25' : ''}
+                    disabled={submit.isPending}
+                    onClick={() => submit.mutate(v.id)}
+                  >
+                    Soumettre
                   </Button>
-                  <Button type="button" variant="danger" onClick={() => setRefuseId(v.id)}>
-                    Refuser
-                  </Button>
-                </>
-              )}
-              {isCoordinator && v.status === 'submitted' && (
-                <span className="rounded-xl bg-[var(--color-sand)] px-3 py-2 text-xs text-slate-600">
-                  En attente de publication (admin)
-                </span>
-              )}
-            </div>
-          </article>
-        ))}
-        {!versions.isLoading && visible.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center text-sm text-slate-500">
-            Aucune version pour le moment.
-          </p>
-        )}
-      </div>
+                )}
+                {isAdmin && v.status === 'submitted' && (
+                  <>
+                    <Button
+                      type="button"
+                      className={active ? '!bg-white !text-[var(--color-sea)] hover:!bg-white/90' : ''}
+                      onClick={() => setPublishId(v.id)}
+                    >
+                      Publier
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      className={active ? '!bg-white/20 !text-white hover:!bg-white/30' : ''}
+                      onClick={() => setRefuseId(v.id)}
+                    >
+                      Refuser
+                    </Button>
+                  </>
+                )}
+                {isCoordinator && v.status === 'submitted' && (
+                  <span className={`text-xs ${active ? 'text-white/80' : 'text-slate-400'}`}>
+                    En attente admin
+                  </span>
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
+
+      <Pagination
+        page={safePage}
+        pageCount={pageCount}
+        total={filtered.length}
+        pageSize={PAGE_SIZE}
+        onChange={setPage}
+      />
 
       {publishId && isAdmin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/40 p-4">

@@ -145,11 +145,20 @@ export default function TeacherPlanningPage() {
             {view === 'week' ? (
               <div className="overflow-x-auto">
                 <div className="min-w-[720px]">
-                  <WeekCalendar occurrences={mine} onSelect={(item) => setSelectedId(item.id)} />
+                  <WeekCalendar
+                    occurrences={mine}
+                    weekStart={weekStart}
+                    selectedId={selectedId}
+                    onSelect={(item) => setSelectedId(item.id)}
+                  />
                 </div>
               </div>
             ) : (
-              <SessionList occurrences={mine} onSelect={(item) => setSelectedId(item.id)} />
+              <SessionList
+                occurrences={mine}
+                selectedId={selectedId}
+                onSelect={(item) => setSelectedId(item.id)}
+              />
             )}
           </div>
           <aside className="surface rounded-2xl p-4">

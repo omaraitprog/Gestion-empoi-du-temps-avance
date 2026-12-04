@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../../api/client';
 import WeekCalendar from '../../components/calendar/WeekCalendar';
 import SessionList from '../../components/calendar/SessionList';
+import { formatWeekLabel, sessionTone } from '../../components/calendar/sessionStyles';
 import OnlineLinkPanel from '../../components/OnlineLinkPanel';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import FilterTabs from '../../components/ui/FilterTabs';
 import { Field, Select } from '../../components/ui/Field';
 import type { DemoOccurrence } from '../../data/demo';
 
@@ -94,6 +95,7 @@ export default function TimetablePage() {
   const [view, setView] = useState<'week' | 'list'>('week');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState(() => mondayOf());
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const from = formatDate(weekStart);
   const to = formatDate(addDays(weekStart, 6));
@@ -147,54 +149,51 @@ export default function TimetablePage() {
     localStorage.setItem(FILTER_KEY, JSON.stringify(next));
   }
 
+  function clearSecondaryFilters() {
+    setGroup('');
+    setTeacher('');
+    setRoom('');
+    persist({ offering: activeOfferingId, group: '', teacher: '', room: '' });
+  }
+
   const selected = occurrences.find((item) => item.id === selectedId);
   const published = timetable.data?.version ?? selectedOffering?.version;
   const pdfVersionId = timetable.data?.version?.id ?? selectedOffering?.version?.id;
   const canDownloadPdf = Boolean(activeOfferingId && pdfVersionId);
+  const activeFilterCount = [group, teacher, room].filter(Boolean).length;
+  const isCurrentWeek = formatDate(weekStart) === formatDate(mondayOf());
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <section className="mb-8 grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      {/* En-tête compact */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-medium uppercase tracking-[0.14em] text-[var(--color-sea)]">Consultation publique</p>
-          <h1 className="font-display mt-3 text-4xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-5xl">Emplois du temps</h1>
-          <p className="mt-3 max-w-xl text-base text-slate-600">
-            Parcourez les versions publiées de l’EST Agadir. Aucun compte n’est requis pour consulter le planning.
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-[2rem]">
+            Emplois du temps
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Consultation publique · versions publiées EST Agadir
           </p>
         </div>
-        <div className="surface-elevated rounded-2xl p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium">
-                {selectedOffering?.code ?? '—'} · S{selectedOffering?.semester ?? '—'}
-              </p>
-              <p className="text-xs text-slate-500">
-                Version {published?.number ?? '—'} · effet {published?.effective_from ?? '—'}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {canDownloadPdf && (
-                <a
-                  href={`/api/public/pdf/${activeOfferingId}/${pdfVersionId}`}
-                  className="inline-flex items-center justify-center rounded-xl border border-[var(--color-line)] bg-white px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:border-[var(--color-sea)]/40"
-                >
-                  Télécharger PDF
-                </a>
-              )}
-              <Button type="button" variant="secondary" onClick={() => setWeekStart((current) => addDays(current, -7))}>
-                Semaine précédente
-              </Button>
-              <Button type="button" variant="secondary" onClick={() => setWeekStart((current) => addDays(current, 7))}>
-                Semaine suivante
-              </Button>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canDownloadPdf && (
+            <a
+              href={`/api/public/pdf/${activeOfferingId}/${pdfVersionId}`}
+              className="inline-flex items-center justify-center rounded-xl border border-[var(--color-line)] bg-white px-3.5 py-2.5 text-sm font-medium text-[var(--color-ink)] shadow-sm transition hover:border-[var(--color-sea)]/40 hover:text-[var(--color-sea)]"
+            >
+              PDF
+            </a>
+          )}
+          <Button type="button" variant="secondary" onClick={() => setFiltersOpen((value) => !value)}>
+            Filtres{activeFilterCount ? ` (${activeFilterCount})` : ''}
+          </Button>
         </div>
-      </section>
+      </div>
 
-      <section className="surface mb-6 rounded-2xl p-4 sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Parcours">
+      {/* Bandeau parcours + semaine */}
+      <section className="mt-6 rounded-2xl bg-white p-4 shadow-[0_4px_20px_rgba(26,35,50,0.05)] sm:p-5">
+        <div className="grid gap-4 lg:grid-cols-[1.2fr_auto] lg:items-end">
+          <Field label="Parcours publié">
             <Select
               value={activeOfferingId}
               onChange={(e) => {
@@ -202,76 +201,133 @@ export default function TimetablePage() {
                 setGroup('');
                 setTeacher('');
                 setRoom('');
+                setSelectedId(null);
                 persist({ offering: e.target.value, group: '', teacher: '', room: '' });
               }}
             >
               {(offerings.data ?? []).map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.code} — {item.name}
+                  {item.code} — {item.name} · S{item.semester}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Groupe">
-            <Select
-              value={group}
-              onChange={(e) => {
-                setGroup(e.target.value);
-                persist({ offering: activeOfferingId, group: e.target.value, teacher, room });
-              }}
-            >
-              <option value="">Tous les groupes</option>
-              {(selectedOffering?.groups ?? []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Enseignant">
-            <Select
-              value={teacher}
-              onChange={(e) => {
-                setTeacher(e.target.value);
-                persist({ offering: activeOfferingId, group, teacher: e.target.value, room });
-              }}
-            >
-              <option value="">Tous</option>
-              {teacherOptions.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Salle">
-            <Select
-              value={room}
-              onChange={(e) => {
-                setRoom(e.target.value);
-                persist({ offering: activeOfferingId, group, teacher, room: e.target.value });
-              }}
-            >
-              <option value="">Toutes</option>
-              {roomOptions.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
+            <div className="text-sm">
+              <p className="font-semibold text-[var(--color-ink)]">{formatWeekLabel(weekStart)}</p>
+              <p className="text-xs text-slate-400">
+                Version {published?.number ?? '—'}
+                {published?.effective_from ? ` · effet ${published.effective_from}` : ''}
+                {' · '}
+                {occurrences.length} séance{occurrences.length > 1 ? 's' : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-foam)] p-1">
+              <button
+                type="button"
+                aria-label="Semaine précédente"
+                onClick={() => {
+                  setWeekStart((current) => addDays(current, -7));
+                  setSelectedId(null);
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white hover:text-[var(--color-sea)]"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setWeekStart(mondayOf());
+                  setSelectedId(null);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  isCurrentWeek
+                    ? 'bg-[var(--color-sea)] text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-white hover:text-[var(--color-sea)]'
+                }`}
+              >
+                Cette semaine
+              </button>
+              <button
+                type="button"
+                aria-label="Semaine suivante"
+                onClick={() => {
+                  setWeekStart((current) => addDays(current, 7));
+                  setSelectedId(null);
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white hover:text-[var(--color-sea)]"
+              >
+                ›
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button type="button" variant={view === 'week' ? 'primary' : 'secondary'} onClick={() => setView('week')} className="!py-2">
-            Vue semaine
-          </Button>
-          <Button type="button" variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')} className="!py-2">
-            Vue liste
-          </Button>
-          <Badge tone="sea">
-            {from} → {to} · {occurrences.length} séance(s)
-          </Badge>
-        </div>
+
+        {filtersOpen && (
+          <div className="mt-4 border-t border-[var(--color-line)] pt-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Groupe">
+                <Select
+                  value={group}
+                  onChange={(e) => {
+                    setGroup(e.target.value);
+                    persist({ offering: activeOfferingId, group: e.target.value, teacher, room });
+                  }}
+                >
+                  <option value="">Tous les groupes</option>
+                  {(selectedOffering?.groups ?? []).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Enseignant">
+                <Select
+                  value={teacher}
+                  onChange={(e) => {
+                    setTeacher(e.target.value);
+                    persist({ offering: activeOfferingId, group, teacher: e.target.value, room });
+                  }}
+                >
+                  <option value="">Tous</option>
+                  {teacherOptions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Salle">
+                <Select
+                  value={room}
+                  onChange={(e) => {
+                    setRoom(e.target.value);
+                    persist({ offering: activeOfferingId, group, teacher, room: e.target.value });
+                  }}
+                >
+                  <option value="">Toutes</option>
+                  {roomOptions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={clearSecondaryFilters}
+                className="mt-3 text-sm font-medium text-[var(--color-sea)] hover:underline"
+              >
+                Réinitialiser les filtres
+              </button>
+            )}
+          </div>
+        )}
+
         {offerings.isError && (
           <p className="mt-3 text-sm text-red-800" role="alert">
             Impossible de charger les parcours publiés.
@@ -284,53 +340,112 @@ export default function TimetablePage() {
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-        {view === 'week' ? (
-          <div className="min-w-0 overflow-x-auto">
-            <div className="min-w-[720px]">
-              <WeekCalendar occurrences={occurrences} onSelect={(item) => setSelectedId(item.id)} />
+      {/* Légende + onglets de vue */}
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+        <FilterTabs
+          tabs={[
+            { id: 'week', label: 'Semaine' },
+            { id: 'list', label: 'Liste' },
+          ]}
+          value={view}
+          onChange={(id) => setView(id)}
+        />
+        <div className="flex flex-wrap items-center gap-3 pb-3 text-xs text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-sea)]" /> Cours
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-orange-500" /> TD
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> TP
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#93b4ff]" /> En ligne
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+          {timetable.isLoading ? (
+            <div className="rounded-2xl border border-dashed border-[var(--color-line)] bg-white px-4 py-16 text-center text-sm text-slate-400">
+              Chargement de la semaine…
             </div>
-          </div>
-        ) : (
-          <SessionList occurrences={occurrences} onSelect={(item) => setSelectedId(item.id)} />
-        )}
-        <aside className="surface rounded-2xl p-4">
-          <h2 className="text-sm font-semibold">Détail</h2>
-          {selected ? (
-            <div className="mt-3 space-y-3">
-              <dl className="space-y-2 text-sm">
-                <div>
-                  <dt className="text-slate-500">Module</dt>
-                  <dd className="font-medium">{selected.module}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Horaire</dt>
-                  <dd>
-                    {selected.date} · {selected.start}–{selected.end}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Enseignants</dt>
-                  <dd>{selected.teachers.join(', ')}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Groupes</dt>
-                  <dd>{selected.groups.join(', ')}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Lieu</dt>
-                  <dd>{selected.online ? 'En ligne' : selected.room}</dd>
-                </div>
-              </dl>
-              {selected.online && (
-                <OnlineLinkPanel onlineUrl={selected.onlineUrl} teacher={selected.teachers.join(', ')} program={selected.program} />
-              )}
+          ) : view === 'week' ? (
+            <div className="overflow-x-auto">
+              <div className="min-w-[760px]">
+                <WeekCalendar
+                  occurrences={occurrences}
+                  weekStart={weekStart}
+                  selectedId={selectedId}
+                  onSelect={(item) => setSelectedId(item.id)}
+                />
+              </div>
             </div>
           ) : (
-            <p className="mt-3 text-sm text-slate-500">Cliquez une séance pour afficher le détail.</p>
+            <SessionList
+              occurrences={occurrences}
+              selectedId={selectedId}
+              onSelect={(item) => setSelectedId(item.id)}
+            />
           )}
+        </div>
+
+        <aside className="xl:sticky xl:top-24 xl:self-start">
+          <div className="rounded-2xl bg-white p-5 shadow-[0_4px_20px_rgba(26,35,50,0.05)]">
+            <h2 className="text-sm font-semibold text-[var(--color-ink)]">Détail de la séance</h2>
+            {selected ? (
+              <div className="mt-4 space-y-4">
+                <div>
+                  <p className="text-lg font-semibold text-[var(--color-ink)]">{selected.module}</p>
+                  <span
+                    className={`mt-2 inline-flex rounded-lg px-2.5 py-1 text-xs font-medium ${
+                      sessionTone(selected.type, selected.online).chip
+                    }`}
+                  >
+                    {selected.online ? 'En ligne' : selected.type}
+                  </span>
+                </div>
+                <dl className="space-y-3 text-sm">
+                  <DetailRow label="Horaire" value={`${selected.date} · ${selected.start}–${selected.end}`} />
+                  <DetailRow label="Parcours" value={selected.program} />
+                  <DetailRow label="Enseignants" value={selected.teachers.join(', ') || '—'} />
+                  <DetailRow label="Groupes" value={selected.groups.join(', ') || '—'} />
+                  <DetailRow label="Lieu" value={selected.online ? 'En ligne' : selected.room ?? '—'} />
+                </dl>
+                {selected.online && (
+                  <OnlineLinkPanel
+                    onlineUrl={selected.onlineUrl}
+                    teacher={selected.teachers.join(', ')}
+                    program={selected.program}
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="text-sm text-slate-400 hover:text-[var(--color-sea)]"
+                >
+                  Fermer
+                </button>
+              </div>
+            ) : (
+              <p className="mt-4 rounded-xl bg-[var(--color-foam)] px-4 py-6 text-center text-sm text-slate-400">
+                Sélectionnez une séance dans la grille ou la liste pour afficher ses détails.
+              </p>
+            )}
+          </div>
         </aside>
       </div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-[var(--color-line)] pb-3 last:border-b-0 last:pb-0">
+      <dt className="shrink-0 text-slate-400">{label}</dt>
+      <dd className="text-right font-medium text-[var(--color-ink)]">{value}</dd>
     </div>
   );
 }

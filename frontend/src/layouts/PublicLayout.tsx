@@ -38,10 +38,10 @@ export default function PublicLayout() {
       <header className="fixed inset-x-0 top-0 z-40 border-b border-[var(--color-line)]/80 bg-[var(--color-foam)]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <NavLink to="/calendrier" className="group" onClick={closeMenu}>
-            <p className="font-display text-xl font-semibold tracking-tight text-[var(--color-ink)] transition group-hover:text-[var(--color-sea)]">
+            <p className="text-xl font-semibold tracking-tight text-[var(--color-ink)] transition group-hover:text-[var(--color-sea)]">
               EST Agadir
             </p>
-            <p className="text-xs text-slate-500">Emplois du temps</p>
+            <p className="text-xs text-slate-400">Emplois du temps</p>
           </NavLink>
 
           <nav className="hidden items-center gap-1 md:flex">
@@ -50,10 +50,10 @@ export default function PublicLayout() {
                 key={link.to}
                 to={link.to}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 text-sm transition ${
+                  `rounded-xl px-3 py-2 text-sm transition ${
                     isActive
-                      ? 'bg-[var(--color-sea-light)] font-medium text-[var(--color-sea-deep)]'
-                      : 'text-slate-600 hover:bg-[var(--color-sand-deep)]/50'
+                      ? 'bg-[var(--color-sea-light)] font-semibold text-[var(--color-sea)]'
+                      : 'text-slate-500 hover:bg-white hover:text-[var(--color-sea)]'
                   }`
                 }
               >
@@ -96,7 +96,7 @@ export default function PublicLayout() {
                 </NavLink>
                 <NavLink
                   to="/login"
-                  className="rounded-xl bg-[var(--color-ink)] px-3.5 py-2 text-sm font-medium text-white hover:bg-[var(--color-ink-soft)]"
+                  className="rounded-xl bg-[var(--color-sea)] px-3.5 py-2 text-sm font-medium text-white shadow-md shadow-[var(--color-sea)]/25 hover:bg-[var(--color-sea-deep)]"
                 >
                   Personnel
                 </NavLink>
@@ -206,7 +206,7 @@ export default function PublicLayout() {
                 <NavLink
                   to="/login"
                   onClick={closeMenu}
-                  className="block rounded-xl bg-[var(--color-ink)] px-3 py-3 text-center text-sm font-medium text-white"
+                  className="block rounded-xl bg-[var(--color-sea)] px-3 py-3 text-center text-sm font-medium text-white shadow-md shadow-[var(--color-sea)]/25"
                 >
                   Connexion personnel
                 </NavLink>
