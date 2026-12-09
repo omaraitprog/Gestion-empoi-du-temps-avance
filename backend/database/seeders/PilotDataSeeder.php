@@ -79,8 +79,45 @@ class PilotDataSeeder extends Seeder
                 ], ['kind' => 'td', 'size' => 15, 'active' => true]);
             }
 
-            foreach ([['INF101', 'Programmation'], ['MAT101', 'Mathématiques'], ['COM101', 'Communication']] as [$code, $title]) {
-                $module = Module::firstOrCreate(['code' => $definition['code'].'-'.$code], ['title' => $title, 'active' => true]);
+            $moduleCatalog = match ($definition['code']) {
+                'GLIN', 'GLIN-TA' => [
+                    ['ALG501', 'Algorithmique avancee'],
+                    ['BDD501', 'Bases de donnees'],
+                    ['RES501', 'Reseaux informatiques'],
+                    ['WEB501', 'Developpement web'],
+                    ['SYS501', 'Systemes d exploitation'],
+                    ['GL501', 'Genie logiciel'],
+                    ['ENT501', 'Entrepreneuriat et innovation digitale'],
+                    ['LAN501', 'Langues et communication'],
+                    ['PROJ501', 'Projet de fin d etudes'],
+                ],
+                'MCD-TA' => [
+                    ['MKT501', 'Marketing digital'],
+                    ['COM501', 'Communication digitale'],
+                    ['ECOM501', 'E-commerce'],
+                    ['ENT501', 'Entrepreneuriat et innovation digitale'],
+                    ['LAN501', 'Langues et communication'],
+                    ['DATA501', 'Analyse de donnees'],
+                    ['MGMT501', 'Management de projet'],
+                ],
+                'CDL2' => [
+                    ['COM301', 'Communication institutionnelle'],
+                    ['DEV301', 'Developpement local'],
+                    ['MED301', 'Medias numeriques'],
+                    ['LAN301', 'Langues professionnelles'],
+                    ['PROJ301', 'Atelier projet'],
+                    ['BDD301', 'Bases de donnees'],
+                ],
+                default => [
+                    ['GEN101', 'Module general'],
+                ],
+            };
+
+            foreach ($moduleCatalog as [$code, $title]) {
+                $module = Module::firstOrCreate(
+                    ['code' => $definition['code'].'-'.$code],
+                    ['title' => $title, 'active' => true]
+                );
                 $module->annualTracks()->syncWithoutDetaching([$track->id]);
             }
         }

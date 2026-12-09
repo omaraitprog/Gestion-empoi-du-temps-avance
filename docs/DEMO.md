@@ -19,7 +19,7 @@ Le proxy Vite relaie `/api`, `/sanctum`, `/login` et `/logout` vers Laravel.
 | Enseignant | `enseignant01@uiz.ac.ma` | `password` |
 | Étudiant | `etudiant.demo@edu.uiz.ac.ma` | code OTP (voir log) |
 
-Le code étudiant est écrit dans `backend/storage/logs/laravel.log` (mailer `log`).
+Le code étudiant est envoyé par SMTP. En local avec Mailpit : consulter http://127.0.0.1:8025.
 
 ## Scénario pas à pas
 
@@ -35,7 +35,7 @@ Le code étudiant est écrit dans `backend/storage/logs/laravel.log` (mailer `lo
 ### 2. Étudiant
 
 1. `/connexion-etudiant` → saisir une adresse `@edu.uiz.ac.ma`.
-2. Lire le code à 6 chiffres dans `laravel.log`.
+2. Lire le code à 4 chiffres reçu par e-mail (SMTP / Mailpit http://127.0.0.1:8025).
 3. Valider le code : le lien en ligne d’un avis « séance en ligne » devient visible sur le calendrier / panneau avis.
 
 ### 3. Enseignant

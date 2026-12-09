@@ -22,7 +22,9 @@ Renseigner `DB_HOST`, `DB_DATABASE`, `DB_USERNAME` et `DB_PASSWORD` dans `backen
 php artisan migrate --seed
 ```
 
-Le seeder local ajoute les quatre parcours pilotes, leurs séances et versions publiées, les périodes de DS/rattrapages, les avis de démonstration et les comptes fictifs. Il refuse la production. Les identifiants sont dans [`docs/DEMO.md`](docs/DEMO.md). Le code étudiant envoyé par le mailer `log` apparaît dans `backend/storage/logs/laravel.log`.
+Le seeder local ajoute les quatre parcours pilotes, leurs séances et versions publiées, les périodes de DS/rattrapages, les avis de démonstration et les comptes fictifs. Il refuse la production. Les identifiants sont dans [`docs/DEMO.md`](docs/DEMO.md).
+
+Le code étudiant part par **SMTP** (`MAIL_MAILER=smtp`). En local, démarrer Mailpit (`mailpit`) puis consulter les messages sur http://127.0.0.1:8025 (`MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`).
 
 3. Dans deux terminaux, démarrer les serveurs :
 

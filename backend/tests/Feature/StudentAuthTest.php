@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\StudentLoginCodeMail;
 use App\Models\Announcement;
 use App\Models\StudentLoginCode;
 use App\Models\User;
@@ -33,6 +34,10 @@ class StudentAuthTest extends TestCase
             ->assertOk()
             ->assertJsonPath('message', 'Si l’adresse est valide, un code a été envoyé.');
 
+        Mail::assertSent(StudentLoginCodeMail::class, function (StudentLoginCodeMail $mail) {
+            return strlen($mail->code) === 4 && $mail->ttlMinutes === 10;
+        });
+
         $this->assertDatabaseHas('student_login_codes', ['email' => 'nouveau@edu.uiz.ac.ma']);
         $this->assertDatabaseMissing('users', ['email' => 'nouveau@edu.uiz.ac.ma']);
     }
@@ -42,23 +47,23 @@ class StudentAuthTest extends TestCase
         $email = 'bob@edu.uiz.ac.ma';
         $this->postJson('/api/student/request-code', ['email' => $email])->assertOk();
         $record = StudentLoginCode::query()->where('email', $email)->latest('id')->firstOrFail();
-        $record->update(['code_hash' => Hash::make('111222')]);
+        $record->update(['code_hash' => Hash::make('1112')]);
 
         $record->update(['expires_at' => now()->subMinute()]);
-        $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '111222'])
+        $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '1112'])
             ->assertUnprocessable();
 
         $this->postJson('/api/student/request-code', ['email' => $email])->assertOk();
         $fresh = StudentLoginCode::query()->where('email', $email)->whereNull('consumed_at')->latest('id')->firstOrFail();
-        $fresh->update(['code_hash' => Hash::make('333444'), 'attempts' => 5]);
-        $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '333444'])
+        $fresh->update(['code_hash' => Hash::make('3334'), 'attempts' => 5]);
+        $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '3334'])
             ->assertUnprocessable();
 
         $this->postJson('/api/student/request-code', ['email' => $email])->assertOk();
         $usable = StudentLoginCode::query()->where('email', $email)->whereNull('consumed_at')->latest('id')->firstOrFail();
-        $usable->update(['code_hash' => Hash::make('555666')]);
+        $usable->update(['code_hash' => Hash::make('5556')]);
 
-        $verify = $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '555666'])
+        $verify = $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '5556'])
             ->assertOk()
             ->assertJsonStructure(['token', 'data' => ['id', 'email', 'roles']]);
 
@@ -67,7 +72,7 @@ class StudentAuthTest extends TestCase
         $this->assertNotNull($usable->fresh()->consumed_at);
         $this->assertFalse(Hash::check('password', $user->password));
 
-        $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '555666'])
+        $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '5556'])
             ->assertUnprocessable();
 
         $this->withToken($verify->json('token'))
@@ -88,9 +93,9 @@ class StudentAuthTest extends TestCase
 
         $this->postJson('/api/student/request-code', ['email' => $email])->assertOk();
         $record = StudentLoginCode::query()->where('email', $email)->latest('id')->firstOrFail();
-        $record->update(['code_hash' => Hash::make('777888')]);
+        $record->update(['code_hash' => Hash::make('7778')]);
 
-        $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '777888'])
+        $this->postJson('/api/student/verify-code', ['email' => $email, 'code' => '7778'])
             ->assertUnprocessable();
 
         $active = User::factory()->create([
@@ -102,9 +107,9 @@ class StudentAuthTest extends TestCase
 
         $this->postJson('/api/student/request-code', ['email' => $active->email])->assertOk();
         $code = StudentLoginCode::query()->where('email', $active->email)->latest('id')->firstOrFail();
-        $code->update(['code_hash' => Hash::make('999000')]);
+        $code->update(['code_hash' => Hash::make('9990')]);
 
-        $token = $this->postJson('/api/student/verify-code', ['email' => $active->email, 'code' => '999000'])
+        $token = $this->postJson('/api/student/verify-code', ['email' => $active->email, 'code' => '9990'])
             ->assertOk()
             ->json('token');
 

@@ -140,7 +140,7 @@ class PublicVisitorApiTest extends TestCase
         $this->actingAs($student)
             ->getJson('/api/announcements/'.$announcement->public_id.'/online-link')
             ->assertOk()
-            ->assertJsonPath('online_url', 'https://meet.example.edu/glin-demo')
+            ->assertJsonPath('online_url', 'https://meet.example.edu/glin-reseaux')
             ->assertJsonMissingPath('group');
     }
 
@@ -200,12 +200,12 @@ class PublicVisitorApiTest extends TestCase
         $this->assertNotNull($record);
 
         // Force a known code for verification.
-        $record->update(['code_hash' => Hash::make('654321')]);
+        $record->update(['code_hash' => Hash::make('6543')]);
 
-        $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '000000'])
+        $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '0000'])
             ->assertUnprocessable();
 
-        $verify = $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '654321'])
+        $verify = $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '6543'])
             ->assertOk()
             ->assertJsonPath('data.email', 'alice@edu.uiz.ac.ma')
             ->assertJsonStructure(['token', 'token_type', 'data']);
@@ -218,7 +218,7 @@ class PublicVisitorApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('email', 'alice@edu.uiz.ac.ma');
 
-        $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '654321'])
+        $this->postJson('/api/student/verify-code', ['email' => 'alice@edu.uiz.ac.ma', 'code' => '6543'])
             ->assertUnprocessable();
     }
 

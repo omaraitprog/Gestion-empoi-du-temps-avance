@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import AdminReferencesPage from './pages/admin/AdminReferencesPage';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage';
+import SolverAlgorithmPage from './pages/admin/SolverAlgorithmPage';
 import CoordinatorReferencesPage from './pages/CoordinatorReferencesPage';
 import TimetablePage from './pages/public/TimetablePage';
 import AnnouncementsPage from './pages/public/AnnouncementsPage';
@@ -116,6 +117,14 @@ export default function App() {
           element={
             <RoleRoute roles={['admin']}>
               <StaffAccountsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/admin/solver"
+          element={
+            <RoleRoute roles={['admin']}>
+              <SolverAlgorithmPage />
             </RoleRoute>
           }
         />

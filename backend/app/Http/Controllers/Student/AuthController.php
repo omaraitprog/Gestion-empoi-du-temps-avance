@@ -32,7 +32,7 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'email' => ['required', 'email'],
-            'code' => ['required', 'string'],
+            'code' => ['required', 'string', 'digits:4'],
         ]);
 
         $userData = $this->authenticator->verifyCode($validated['email'], $validated['code']);

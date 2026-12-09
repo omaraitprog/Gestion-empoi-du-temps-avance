@@ -110,23 +110,20 @@ export default function StudentLoginPage() {
                 {message}
               </p>
             )}
-            <p className="rounded-xl border border-dashed border-[var(--color-line)] bg-white/70 px-3 py-2 text-xs text-slate-500">
-              En local, le code est écrit dans <strong>backend/storage/logs/laravel.log</strong> (mailer log).
-            </p>
-            <Field label="Code reçu par e-mail">
+            <Field label="Code à 4 chiffres reçu par e-mail">
               <Input
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="6 chiffres"
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="4 chiffres"
                 required
-                minLength={6}
-                maxLength={6}
+                minLength={4}
+                maxLength={4}
               />
             </Field>
             {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</p>}
-            <Button type="submit" disabled={busy || code.length !== 6} className="w-full">
+            <Button type="submit" disabled={busy || code.length !== 4} className="w-full">
               {busy ? 'Vérification…' : 'Valider et accéder'}
             </Button>
             <button

@@ -95,10 +95,19 @@ export function IconSettings({ className = 'h-5 w-5' }: IconProps) {
   );
 }
 
+export function IconPuzzle({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+      <path d="M8 4h3a2 2 0 0 1 2 2v1a1.5 1.5 0 0 0 3 0V6a2 2 0 0 1 2-2h2v5h-1a1.5 1.5 0 0 0 0 3h1v5h-5v-1a1.5 1.5 0 0 0-3 0v1H8v-3a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2V4Z" />
+    </svg>
+  );
+}
+
 const byPath: Record<string, (p: IconProps) => React.ReactNode> = {
   '/app': IconDashboard,
   '/admin/comptes': IconUsers,
   '/admin/referentiels': IconBook,
+  '/admin/solver': IconPuzzle,
   '/coordinateur/referentiels': IconBook,
   '/app/seances/nouvelle': IconCalendar,
   '/app/versions': IconLayers,

@@ -1,0 +1,74 @@
+{
+  "statut": "optimal",
+  "message": "Solution optimale trouvée.",
+  "seances": [
+    {
+      "seance_id": 101,
+      "jour": "lundi",
+      "creneau": 2,
+      "creneau_num": 2,
+      "salle": 1,
+      "enseignant": 1,
+      "heure_debut": "10:30",
+      "heure_fin": "12:15"
+    },
+    {
+      "seance_id": 102,
+      "jour": "mardi",
+      "creneau": 2,
+      "creneau_num": 2,
+      "salle": 2,
+      "enseignant": 1,
+      "heure_debut": "10:30",
+      "heure_fin": "12:15"
+    },
+    {
+      "seance_id": 103,
+      "jour": "mardi",
+      "creneau": 2,
+      "creneau_num": 2,
+      "salle": 1,
+      "enseignant": 2,
+      "heure_debut": "10:30",
+      "heure_fin": "12:15"
+    },
+    {
+      "seance_id": 104,
+      "jour": "mardi",
+      "creneau": 3,
+      "creneau_num": 3,
+      "salle": 4,
+      "enseignant": 3,
+      "heure_debut": "14:30",
+      "heure_fin": "16:15"
+    },
+    {
+      "seance_id": 105,
+      "jour": "mardi",
+      "creneau": 3,
+      "creneau_num": 3,
+      "salle": 3,
+      "enseignant": 2,
+      "heure_debut": "14:30",
+      "heure_fin": "16:15"
+    },
+    {
+      "seance_id": 106,
+      "jour": "vendredi",
+      "creneau": 1,
+      "creneau_num": 1,
+      "salle": 1,
+      "enseignant": 2,
+      "heure_debut": "08:30",
+      "heure_fin": "10:15"
+    }
+  ],
+  "contraintes_bloquees": [],
+  "meta": {
+    "nb_seances_entree": 6,
+    "nb_seances_placees": 6,
+    "objectif": 9.0,
+    "temps_s": 0.146,
+    "ortools": "ok"
+  }
+}

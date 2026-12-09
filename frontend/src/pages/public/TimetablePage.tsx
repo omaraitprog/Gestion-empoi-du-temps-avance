@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../../api/client';
 import WeekCalendar from '../../components/calendar/WeekCalendar';
@@ -53,19 +53,23 @@ function loadFilters() {
 }
 
 function mondayOf(date = new Date()) {
-  const copy = new Date(date);
+  const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const day = copy.getDay();
   const diff = day === 0 ? -6 : 1 - day;
   copy.setDate(copy.getDate() + diff);
   return copy;
 }
 
+/** Date locale YYYY-MM-DD (évite le décalage UTC de toISOString). */
 function formatDate(date: Date) {
-  return date.toISOString().slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 function addDays(date: Date, days: number) {
-  const copy = new Date(date);
+  const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   copy.setDate(copy.getDate() + days);
   return copy;
 }
@@ -105,12 +109,38 @@ export default function TimetablePage() {
     queryFn: async () => (await api.get<{ data: Offering[] }>('/api/public/offerings')).data.data,
   });
 
-  const activeOfferingId = offeringId || offerings.data?.[0]?.id || '';
+  // Après migrate:fresh les ULID changent — invalider le filtre localStorage obsolète.
+  useEffect(() => {
+    if (!offerings.data?.length) return;
+    const known = new Set(offerings.data.map((item) => item.id));
+    if (offeringId && !known.has(offeringId)) {
+      const fallback = offerings.data[0].id;
+      setOfferingId(fallback);
+      setGroup('');
+      setTeacher('');
+      setRoom('');
+      persist({ offering: fallback, group: '', teacher: '', room: '' });
+      return;
+    }
+    if (!offeringId) {
+      const fallback = offerings.data[0].id;
+      setOfferingId(fallback);
+      persist({ offering: fallback, group, teacher, room });
+    }
+  }, [offerings.data, offeringId, group, teacher, room]);
+
+  const activeOfferingId = useMemo(() => {
+    if (!offerings.data?.length) return '';
+    if (offeringId && offerings.data.some((item) => item.id === offeringId)) return offeringId;
+    return offerings.data[0].id;
+  }, [offeringId, offerings.data]);
+
   const selectedOffering = offerings.data?.find((item) => item.id === activeOfferingId) ?? offerings.data?.[0];
 
   const timetable = useQuery({
     queryKey: ['public-timetable', activeOfferingId, group, teacher, room, from, to],
-    enabled: Boolean(activeOfferingId),
+    enabled: Boolean(activeOfferingId) && Boolean(offerings.data?.some((item) => item.id === activeOfferingId)),
+    retry: 1,
     queryFn: async () => {
       const params = new URLSearchParams({
         offering: activeOfferingId,
@@ -335,7 +365,8 @@ export default function TimetablePage() {
         )}
         {timetable.isError && (
           <p className="mt-3 text-sm text-red-800" role="alert">
-            Impossible de charger l’emploi du temps publié.
+            Impossible de charger l’emploi du temps publié. Vérifiez que le backend tourne
+            (`php artisan serve`) puis rechargez la page.
           </p>
         )}
       </section>

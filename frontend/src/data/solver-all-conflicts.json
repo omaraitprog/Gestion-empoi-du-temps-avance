@@ -1,0 +1,317 @@
+{
+  "meta": {
+    "titre": "Demo — tous les conflits D2 à D11",
+    "description": "Séances déjà positionnées. Les premières se placent, les suivantes déclenchent un conflit lisible chacune.",
+    "scenarios": [
+      "1–4 : placements OK (base)",
+      "5 : D2 enseignant déjà pris",
+      "6 : D3 salle déjà prise",
+      "7 : D4 même groupe / hiérarchie",
+      "8 : D5 salle trop petite",
+      "9 : D6 mauvais type de salle",
+      "10 : D9 enseignant indisponible",
+      "11 : D10 jour bloqué",
+      "12 : D10 samedi fermé",
+      "13–15 : base pour D7 puis D7 trop de créneaux enseignant",
+      "16–18 : base pour D8 puis D8 trop de créneaux groupe",
+      "19–20 : D11 TD parallèles pas au même moment",
+      "21 : salle manquante (présentiel)"
+    ]
+  },
+  "jours": ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+  "creneaux": [
+    { "id": 1, "num": 1, "heure_debut": "08:30", "heure_fin": "10:15", "ouvert_samedi": true },
+    { "id": 2, "num": 2, "heure_debut": "10:30", "heure_fin": "12:15", "ouvert_samedi": true },
+    { "id": 3, "num": 3, "heure_debut": "14:30", "heure_fin": "16:15", "ouvert_samedi": false },
+    { "id": 4, "num": 4, "heure_debut": "16:30", "heure_fin": "18:15", "ouvert_samedi": false }
+  ],
+  "salles": [
+    { "id": 1, "nom": "Amphi 1", "type": "amphi", "capacite": 120 },
+    { "id": 2, "nom": "Salle 101", "type": "classroom", "capacite": 40 },
+    { "id": 3, "nom": "INFO1", "type": "computer", "capacite": 28 },
+    { "id": 4, "nom": "Petite salle", "type": "classroom", "capacite": 10 }
+  ],
+  "groupes": [
+    { "id": 10, "nom": "GLIN-S1", "classe_id": 10, "parent_id": null, "effectif": 48 },
+    { "id": 11, "nom": "G1", "classe_id": 10, "parent_id": 10, "effectif": 24 },
+    { "id": 12, "nom": "G2", "classe_id": 10, "parent_id": 10, "effectif": 24 },
+    { "id": 20, "nom": "Solo-A", "classe_id": 20, "parent_id": null, "effectif": 20 },
+    { "id": 21, "nom": "Solo-B", "classe_id": 21, "parent_id": null, "effectif": 20 }
+  ],
+  "enseignants": [
+    { "id": 1, "nom": "Alice" },
+    { "id": 2, "nom": "Bob" },
+    { "id": 3, "nom": "Carla" },
+    { "id": 4, "nom": "Dan" },
+    { "id": 5, "nom": "Emma" }
+  ],
+  "indisponibilites": [
+    { "enseignant": 1, "jour": "mardi", "creneau": 3, "stricte": true }
+  ],
+  "jours_bloques": ["mercredi"],
+  "parametres": {
+    "max_creneaux_par_jour": 2,
+    "timeout_s": 60
+  },
+  "seances": [
+    {
+      "id": 1,
+      "module": "Algo (base)",
+      "type": "cours",
+      "groupes": [11],
+      "effectif": 24,
+      "enseignants_possibles": [1],
+      "jour": "lundi",
+      "creneau": 1,
+      "salle": 1,
+      "enseignant": 1
+    },
+    {
+      "id": 2,
+      "module": "Web (base)",
+      "type": "td",
+      "groupes": [12],
+      "effectif": 24,
+      "enseignants_possibles": [2],
+      "jour": "lundi",
+      "creneau": 2,
+      "salle": 2,
+      "enseignant": 2
+    },
+    {
+      "id": 3,
+      "module": "BD (base)",
+      "type": "tp",
+      "groupes": [20],
+      "effectif": 20,
+      "enseignants_possibles": [3],
+      "jour": "mardi",
+      "creneau": 1,
+      "salle": 3,
+      "enseignant": 3
+    },
+    {
+      "id": 4,
+      "module": "Réseaux (base)",
+      "type": "cours",
+      "groupes": [21],
+      "effectif": 20,
+      "enseignants_possibles": [4],
+      "jour": "mardi",
+      "creneau": 2,
+      "salle": 2,
+      "enseignant": 4
+    },
+
+    {
+      "id": 5,
+      "module": "TEST D2 — enseignant",
+      "type": "td",
+      "groupes": [12],
+      "effectif": 24,
+      "enseignants_possibles": [1],
+      "jour": "lundi",
+      "creneau": 1,
+      "salle": 2,
+      "enseignant": 1
+    },
+    {
+      "id": 6,
+      "module": "TEST D3 — salle",
+      "type": "cours",
+      "groupes": [20],
+      "effectif": 20,
+      "enseignants_possibles": [2],
+      "jour": "lundi",
+      "creneau": 1,
+      "salle": 1,
+      "enseignant": 2
+    },
+    {
+      "id": 7,
+      "module": "TEST D4 — groupe",
+      "type": "td",
+      "groupes": [11],
+      "effectif": 24,
+      "enseignants_possibles": [3],
+      "jour": "lundi",
+      "creneau": 1,
+      "salle": 2,
+      "enseignant": 3
+    },
+    {
+      "id": 8,
+      "module": "TEST D5 — capacité",
+      "type": "cours",
+      "groupes": [10],
+      "effectif": 48,
+      "enseignants_possibles": [5],
+      "jour": "jeudi",
+      "creneau": 1,
+      "salle": 4,
+      "enseignant": 5
+    },
+    {
+      "id": 9,
+      "module": "TEST D6 — type salle",
+      "type": "tp",
+      "groupes": [21],
+      "effectif": 20,
+      "enseignants_possibles": [5],
+      "jour": "jeudi",
+      "creneau": 2,
+      "salle": 1,
+      "enseignant": 5
+    },
+    {
+      "id": 10,
+      "module": "TEST D9 — indisponibilité",
+      "type": "cours",
+      "groupes": [20],
+      "effectif": 20,
+      "enseignants_possibles": [1],
+      "jour": "mardi",
+      "creneau": 3,
+      "salle": 1,
+      "enseignant": 1
+    },
+    {
+      "id": 11,
+      "module": "TEST D10 — jour bloqué",
+      "type": "cours",
+      "groupes": [20],
+      "effectif": 20,
+      "enseignants_possibles": [2],
+      "jour": "mercredi",
+      "creneau": 1,
+      "salle": 1,
+      "enseignant": 2
+    },
+    {
+      "id": 12,
+      "module": "TEST D10 — samedi fermé",
+      "type": "td",
+      "groupes": [21],
+      "effectif": 20,
+      "enseignants_possibles": [3],
+      "jour": "samedi",
+      "creneau": 3,
+      "salle": 2,
+      "enseignant": 3
+    },
+
+    {
+      "id": 13,
+      "module": "Base D7 (1/2)",
+      "type": "cours",
+      "groupes": [20],
+      "effectif": 20,
+      "enseignants_possibles": [4],
+      "jour": "vendredi",
+      "creneau": 1,
+      "salle": 1,
+      "enseignant": 4
+    },
+    {
+      "id": 14,
+      "module": "Base D7 (2/2)",
+      "type": "td",
+      "groupes": [21],
+      "effectif": 20,
+      "enseignants_possibles": [4],
+      "jour": "vendredi",
+      "creneau": 2,
+      "salle": 2,
+      "enseignant": 4
+    },
+    {
+      "id": 15,
+      "module": "TEST D7 — max enseignant",
+      "type": "cours",
+      "groupes": [20],
+      "effectif": 20,
+      "enseignants_possibles": [4],
+      "jour": "vendredi",
+      "creneau": 3,
+      "salle": 1,
+      "enseignant": 4
+    },
+
+    {
+      "id": 16,
+      "module": "Base D8 (1/2)",
+      "type": "cours",
+      "groupes": [11],
+      "effectif": 24,
+      "enseignants_possibles": [2],
+      "jour": "jeudi",
+      "creneau": 3,
+      "salle": 2,
+      "enseignant": 2
+    },
+    {
+      "id": 17,
+      "module": "Base D8 (2/2)",
+      "type": "td",
+      "groupes": [11],
+      "effectif": 24,
+      "enseignants_possibles": [3],
+      "jour": "jeudi",
+      "creneau": 4,
+      "salle": 2,
+      "enseignant": 3
+    },
+    {
+      "id": 18,
+      "module": "TEST D8 — max groupe",
+      "type": "cours",
+      "groupes": [11],
+      "effectif": 24,
+      "enseignants_possibles": [5],
+      "jour": "jeudi",
+      "creneau": 1,
+      "salle": 1,
+      "enseignant": 5
+    },
+
+    {
+      "id": 19,
+      "module": "TD parallèle A (base)",
+      "type": "td",
+      "groupes": [11],
+      "effectif": 24,
+      "enseignants_possibles": [1],
+      "parallel_key": "td-algo",
+      "jour": "samedi",
+      "creneau": 1,
+      "salle": 2,
+      "enseignant": 1
+    },
+    {
+      "id": 20,
+      "module": "TEST D11 — parallèle",
+      "type": "td",
+      "groupes": [12],
+      "effectif": 24,
+      "enseignants_possibles": [2],
+      "parallel_key": "td-algo",
+      "jour": "samedi",
+      "creneau": 2,
+      "salle": 2,
+      "enseignant": 2
+    },
+
+    {
+      "id": 21,
+      "module": "TEST — sans salle",
+      "type": "cours",
+      "groupes": [21],
+      "effectif": 20,
+      "enseignants_possibles": [5],
+      "en_ligne": false,
+      "jour": "samedi",
+      "creneau": 1,
+      "enseignant": 5
+    }
+  ]
+}

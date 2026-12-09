@@ -40,6 +40,7 @@ export default function AppShell() {
     links.push(
       { to: '/admin/comptes', label: 'Comptes personnel' },
       { to: '/admin/referentiels', label: 'Référentiels' },
+      { to: '/admin/solver', label: 'Solver algorithm' },
       { to: '/app/seances/nouvelle', label: 'Séances' },
       { to: '/app/versions', label: 'Versions' },
       { to: '/app/avis/validation', label: 'File des avis' },

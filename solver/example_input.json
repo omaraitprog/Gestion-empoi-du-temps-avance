@@ -1,0 +1,118 @@
+{
+  "jours": ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+  "creneaux": [
+    {"id": 1, "num": 1, "heure_debut": "08:30", "heure_fin": "10:15", "ouvert_samedi": true},
+    {"id": 2, "num": 2, "heure_debut": "10:30", "heure_fin": "12:15", "ouvert_samedi": true},
+    {"id": 3, "num": 3, "heure_debut": "14:30", "heure_fin": "16:15", "ouvert_samedi": false},
+    {"id": 4, "num": 4, "heure_debut": "16:30", "heure_fin": "18:15", "ouvert_samedi": false}
+  ],
+  "salles": [
+    {"id": 1, "nom": "Amphi 1", "type": "amphi", "capacite": 120},
+    {"id": 2, "nom": "Salle 101", "type": "classroom", "capacite": 40},
+    {"id": 3, "nom": "INFO1", "type": "computer", "capacite": 28},
+    {"id": 4, "nom": "INFO2", "type": "computer", "capacite": 28},
+    {"id": 5, "nom": "Labo A", "type": "lab", "capacite": 24}
+  ],
+  "groupes": [
+    {"id": 10, "nom": "GLIN-S1", "classe_id": 10, "parent_id": null, "effectif": 48},
+    {"id": 11, "nom": "G1", "classe_id": 10, "parent_id": 10, "effectif": 24},
+    {"id": 12, "nom": "G2", "classe_id": 10, "parent_id": 10, "effectif": 24}
+  ],
+  "enseignants": [
+    {"id": 1, "nom": "Alice"},
+    {"id": 2, "nom": "Bob"},
+    {"id": 3, "nom": "Carla"}
+  ],
+  "seances": [
+    {
+      "id": 101,
+      "module": 1,
+      "type": "cours",
+      "groupe": 10,
+      "groupes": [10, 11, 12],
+      "classe_id": 10,
+      "effectif": 48,
+      "enseignants_possibles": [1],
+      "duree_creneaux": 1
+    },
+    {
+      "id": 102,
+      "module": 1,
+      "type": "td",
+      "groupe": 11,
+      "groupes": [11],
+      "classe_id": 10,
+      "effectif": 24,
+      "enseignants_possibles": [1, 2],
+      "duree_creneaux": 1,
+      "parallel_key": "mod1-td"
+    },
+    {
+      "id": 103,
+      "module": 1,
+      "type": "td",
+      "groupe": 12,
+      "groupes": [12],
+      "classe_id": 10,
+      "effectif": 24,
+      "enseignants_possibles": [2],
+      "duree_creneaux": 1,
+      "parallel_key": "mod1-td"
+    },
+    {
+      "id": 104,
+      "module": 2,
+      "type": "tp",
+      "groupe": 11,
+      "groupes": [11],
+      "classe_id": 10,
+      "effectif": 24,
+      "enseignants_possibles": [3],
+      "duree_creneaux": 1,
+      "parallel_key": "mod2-tp"
+    },
+    {
+      "id": 105,
+      "module": 2,
+      "type": "tp",
+      "groupe": 12,
+      "groupes": [12],
+      "classe_id": 10,
+      "effectif": 24,
+      "enseignants_possibles": [1, 2],
+      "duree_creneaux": 1,
+      "parallel_key": "mod2-tp"
+    },
+    {
+      "id": 106,
+      "module": 3,
+      "type": "cours",
+      "groupe": 10,
+      "groupes": [10, 11, 12],
+      "classe_id": 10,
+      "effectif": 48,
+      "enseignants_possibles": [2],
+      "duree_creneaux": 1
+    }
+  ],
+  "indisponibilites": [
+    {"enseignant": 1, "jour": "mardi", "creneau": 3, "stricte": true},
+    {"enseignant": 1, "jour": "mardi", "creneau": 4, "stricte": true},
+    {"enseignant": 2, "jour": "vendredi", "creneau": 4, "stricte": false, "poids": 5},
+    {"enseignant": 3, "jour": "samedi", "creneau": 1, "stricte": false, "poids": 5}
+  ],
+  "jours_bloques": [],
+  "parametres": {
+    "max_creneaux_par_jour": 3,
+    "timeout_s": 60,
+    "poids": {
+      "S1": 5,
+      "S2": 4,
+      "S3": 2,
+      "S4": 3,
+      "S5": 1,
+      "S6": 1,
+      "S7": 1
+    }
+  }
+}

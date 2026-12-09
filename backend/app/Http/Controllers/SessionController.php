@@ -33,7 +33,7 @@ class SessionController extends Controller
     {
         [$version, $module, $groups, $teachers, $room] = $this->resolveCandidateData($request->validated());
         $this->authorization->authorize($request->user(), $version, $groups);
-        $candidate = $this->candidate($request->validated(), $version, $groups, $teachers, $room);
+        $candidate = $this->candidate($request->validated(), $version, $module, $groups, $teachers, $room);
 
         return response()->json(['conflicts' => $this->visibleConflicts($request->user(), $this->conflictDetector->detect($candidate))]);
     }
@@ -44,7 +44,7 @@ class SessionController extends Controller
         [$version, $module, $groups, $teachers, $room] = $this->resolveCandidateData($data);
         $this->authorization->authorize($request->user(), $version, $groups);
         $this->ensureDraft($version);
-        $candidate = $this->candidate($data, $version, $groups, $teachers, $room);
+        $candidate = $this->candidate($data, $version, $module, $groups, $teachers, $room);
 
         $session = DB::transaction(function () use ($data, $version, $module, $groups, $teachers, $room, $candidate, $request) {
             $this->lockResources($room, $teachers, $groups);
@@ -72,7 +72,7 @@ class SessionController extends Controller
         abort_unless($data['version_id'] === $item->version->public_id, 422, 'Le parcours propriétaire ne peut pas être changé.');
         [$version, $module, $groups, $teachers, $room] = $this->resolveCandidateData($data);
         $this->authorization->authorize($request->user(), $version, $groups);
-        $candidate = $this->candidate($data, $version, $groups, $teachers, $room, $item->public_id);
+        $candidate = $this->candidate($data, $version, $module, $groups, $teachers, $room, $item->public_id);
 
         DB::transaction(function () use ($item, $version, $data, $module, $groups, $teachers, $room, $candidate, $request) {
             $lockedItem = TimetableSession::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
@@ -133,7 +133,7 @@ class SessionController extends Controller
         return [$version, $module, $groups, $teachers, $room];
     }
 
-    private function candidate(array $data, TimetableVersion $version, Collection $groups, Collection $teachers, ?Room $room, ?string $id = null): CandidateSession
+    private function candidate(array $data, TimetableVersion $version, Module $module, Collection $groups, Collection $teachers, ?Room $room, ?string $id = null): CandidateSession
     {
         $candidateGroups = $groups->map(function (StudentGroup $group): CandidateGroup {
             $ancestors = [];
@@ -162,7 +162,7 @@ class SessionController extends Controller
             type: $data['type'], ownerTrackId: $owner->id, ownerDepartmentId: $owner->program->department_id,
             ownerVersionId: $version->id,
             teacherNames: $teacherNames,
-            summary: trim(($module->title ? $module->title.' · ' : '').$owner->program->code),
+            summary: trim(($module->title !== '' ? $module->title.' · ' : '').$owner->program->code),
         );
     }
 

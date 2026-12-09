@@ -115,6 +115,11 @@ export default function DashboardPage() {
         description: 'Départements, programmes, années, parcours, groupes, modules, salles, grilles.',
       },
       {
+        to: '/admin/solver',
+        title: 'Solver algorithm',
+        description: 'Jeu de placement JSON : calendrier, contraintes et conflits en direct.',
+      },
+      {
         to: '/app/versions',
         title: 'Versions à publier',
         description: 'Publier (motif + date d’effet) ou refuser.',

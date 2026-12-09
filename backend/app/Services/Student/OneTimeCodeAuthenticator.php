@@ -2,6 +2,7 @@
 
 namespace App\Services\Student;
 
+use App\Mail\StudentLoginCodeMail;
 use App\Models\StudentLoginCode;
 use App\Models\User;
 use App\Models\UserRole;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class OneTimeCodeAuthenticator implements StudentAuthenticator
 {
@@ -19,12 +21,14 @@ class OneTimeCodeAuthenticator implements StudentAuthenticator
 
     public const TTL_MINUTES = 10;
 
+    public const CODE_LENGTH = 4;
+
     public function requestCode(string $email): array
     {
         $email = $this->normalize($email);
         $this->assertDomain($email);
 
-        $plain = (string) random_int(100000, 999999);
+        $plain = str_pad((string) random_int(0, 9999), self::CODE_LENGTH, '0', STR_PAD_LEFT);
         StudentLoginCode::query()->where('email', $email)->whereNull('consumed_at')->delete();
         StudentLoginCode::query()->create([
             'email' => $email,
@@ -33,10 +37,14 @@ class OneTimeCodeAuthenticator implements StudentAuthenticator
             'expires_at' => now()->addMinutes(self::TTL_MINUTES),
         ]);
 
-        Mail::raw(
-            "Votre code de connexion EST Agadir : {$plain}\nValable ".self::TTL_MINUTES.' minutes.',
-            fn ($message) => $message->to($email)->subject('Code de connexion étudiant')
-        );
+        try {
+            Mail::to($email)->send(new StudentLoginCodeMail($plain, self::TTL_MINUTES));
+        } catch (Throwable $e) {
+            report($e);
+            throw ValidationException::withMessages([
+                'email' => 'Impossible d’envoyer le code pour le moment. Réessayez plus tard.',
+            ]);
+        }
 
         return ['message' => 'Si l’adresse est valide, un code a été envoyé.'];
     }
