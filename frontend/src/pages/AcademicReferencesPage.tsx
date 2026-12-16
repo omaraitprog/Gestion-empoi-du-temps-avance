@@ -54,8 +54,6 @@ type Group = {
 type Module = { id: number; code: string | null; title: string; active: boolean; annual_tracks: { id: number }[] };
 type Room = { id: number; name: string; building: string | null; capacity: number; type: string; active: boolean };
 type Resources = { groups: Group[]; modules: Module[]; rooms: Room[] };
-type GridSlot = { id: number; weekday: number; starts_at: string; ends_at: string };
-type ScheduleGrid = { id: number; regime: string; name: string; slots: GridSlot[] };
 type EditField = {
   name: string;
   label: string;
@@ -72,8 +70,7 @@ type TabId =
   | 'groups'
   | 'modules'
   | 'rooms'
-  | 'staff'
-  | 'grids';
+  | 'staff';
 
 async function submit(path: string, payload: Record<string, unknown>) {
   return api.post(path, payload);
@@ -102,11 +99,6 @@ export default function AcademicReferencesPage() {
     queryKey: ['admin-resources'],
     queryFn: async () => (await api.get<Resources>('/api/admin/references/resources')).data,
   });
-  const grids = useQuery({
-    queryKey: ['admin-schedule-grids'],
-    queryFn: async () => (await api.get<{ data: ScheduleGrid[] }>('/api/admin/schedule-grids')).data.data,
-  });
-
   const create = useMutation({
     mutationFn: ({ path, payload }: { path: string; payload: Record<string, unknown> }) => submit(path, payload),
     onSuccess: async () => {
@@ -153,7 +145,6 @@ export default function AcademicReferencesPage() {
         client.invalidateQueries({ queryKey: ['admin-academic-references'] }),
         client.invalidateQueries({ queryKey: ['admin-staff'] }),
         client.invalidateQueries({ queryKey: ['admin-resources'] }),
-        client.invalidateQueries({ queryKey: ['admin-schedule-grids'] }),
       ]);
     },
     onError: (e: unknown) => {
@@ -187,7 +178,6 @@ export default function AcademicReferencesPage() {
     modules: resources.data?.modules.length ?? 0,
     rooms: resources.data?.rooms.length ?? 0,
     staff: staff.data?.length ?? 0,
-    grids: grids.data?.length ?? 0,
   };
 
   const tabLabels: Record<TabId, string> = {
@@ -199,7 +189,6 @@ export default function AcademicReferencesPage() {
     modules: 'Modules',
     rooms: 'Salles',
     staff: 'Personnel',
-    grids: 'Grilles',
   };
 
   return (
@@ -207,13 +196,11 @@ export default function AcademicReferencesPage() {
       <PageHeader
         title="Référentiels"
         countLabel={`${counts[tab]} ${tabLabels[tab].toLowerCase()} · aperçu limité, déployez pour tout voir.`}
-        description="Départements, filières, années, parcours, groupes, modules, salles et grilles."
+        description="Départements, filières, années, parcours, groupes, modules, salles et personnel."
         actions={
-          tab !== 'grids' ? (
-            <Button type="button" onClick={() => setShowForm((value) => !value)}>
-              {showForm ? 'Fermer le formulaire' : 'Ajouter'}
-            </Button>
-          ) : null
+          <Button type="button" onClick={() => setShowForm((value) => !value)}>
+            {showForm ? 'Fermer le formulaire' : 'Ajouter'}
+          </Button>
         }
       />
 
@@ -228,7 +215,6 @@ export default function AcademicReferencesPage() {
             { id: 'modules', label: 'Modules' },
             { id: 'rooms', label: 'Salles' },
             { id: 'staff', label: 'Personnel' },
-            { id: 'grids', label: 'Grilles' },
           ]}
           value={tab}
           onChange={changeTab}
@@ -910,24 +896,6 @@ export default function AcademicReferencesPage() {
             </>
           )}
 
-          {tab === 'grids' && (
-            <ScheduleGridsSection
-              grids={grids.data ?? []}
-              busy={edit.isPending}
-              onSave={(id, payload) =>
-                edit.mutate({
-                  path: id ? `/api/admin/schedule-grids/${id}` : '/api/admin/schedule-grids',
-                  payload,
-                  method: id ? 'put' : 'post',
-                })
-              }
-            />
-          )}
-          {tab === 'grids' && grids.isError && (
-            <p role="alert" className="mt-2 text-sm text-red-800">
-              Impossible de charger les grilles horaires.
-            </p>
-          )}
         </div>
       )}
     </div>
@@ -1103,133 +1071,3 @@ function EditButton({
   );
 }
 
-function ScheduleGridsSection({
-  grids,
-  busy,
-  onSave,
-}: {
-  grids: ScheduleGrid[];
-  busy: boolean;
-  onSave: (id: number, payload: Record<string, unknown>) => void;
-}) {
-  const dayNames = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-  return (
-    <div>
-      <p className="mb-4 text-sm text-slate-400">
-        Ces plages aident à saisir les séances. Elles ne bloquent ni ne déterminent les conflits.
-      </p>
-      <CollapsibleList
-        items={grids}
-        limit={2}
-        getKey={(grid) => grid.id}
-        empty="Aucune grille n’est configurée. Lancez le seeder local pour créer les deux grilles de départ."
-        renderItem={(grid) => (
-          <div className="py-3">
-            <GridEditor grid={grid} dayNames={dayNames} busy={busy} onSave={(payload) => onSave(grid.id, payload)} />
-          </div>
-        )}
-      />
-    </div>
-  );
-}
-
-function GridEditor({
-  grid,
-  dayNames,
-  busy,
-  onSave,
-}: {
-  grid: ScheduleGrid;
-  dayNames: string[];
-  busy: boolean;
-  onSave: (payload: Record<string, unknown>) => void;
-}) {
-  const [text, setText] = useState(
-    grid.slots.map((slot) => `${slot.weekday},${slot.starts_at.slice(0, 5)},${slot.ends_at.slice(0, 5)}`).join('\n'),
-  );
-  const [name, setName] = useState(grid.name);
-  const [error, setError] = useState('');
-  const [openSlots, setOpenSlots] = useState(false);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try {
-      const slots = text
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => {
-          const [weekday, starts_at, ends_at] = line.split(',').map((part) => part.trim());
-          if (!/^[1-7]$/.test(weekday ?? '') || !/^\d{2}:\d{2}$/.test(starts_at ?? '') || !/^\d{2}:\d{2}$/.test(ends_at ?? '')) {
-            throw new Error('Chaque ligne doit contenir : jour,début,fin.');
-          }
-          return { weekday: Number(weekday), starts_at, ends_at };
-        });
-      if (!slots.length) throw new Error('Ajoutez au moins une plage horaire.');
-      setError('');
-      onSave({ regime: grid.regime, name, slots });
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Vérifiez le format des plages.');
-    }
-  }
-
-  const previewLines = text.split('\n').filter((line) => line.trim()).slice(0, 3);
-
-  return (
-    <form onSubmit={submit} className="rounded-xl border border-[var(--color-line)] bg-[var(--color-foam)] p-4">
-      <label className="block text-sm font-medium text-slate-700">
-        Nom de la grille
-        <input className={`${inputClass} mt-1 w-full`} value={name} onChange={(event) => setName(event.target.value)} required />
-      </label>
-      <div className="mt-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium text-slate-700">Plages horaires</p>
-          <button
-            type="button"
-            onClick={() => setOpenSlots((value) => !value)}
-            className="text-sm font-medium text-[var(--color-sea)] hover:underline"
-          >
-            {openSlots ? 'Réduire' : `Voir tout (${text.split('\n').filter((l) => l.trim()).length})`}
-          </button>
-        </div>
-        {!openSlots ? (
-          <ul className="mt-2 space-y-1 text-xs text-slate-500">
-            {previewLines.map((line) => (
-              <li key={line} className="font-mono">
-                {line}
-              </li>
-            ))}
-            {text.split('\n').filter((l) => l.trim()).length > 3 && (
-              <li className="text-slate-400">…</li>
-            )}
-          </ul>
-        ) : (
-          <label className="mt-2 block text-sm text-slate-500">
-            Format : jour,début,fin — jour : 1 lundi à 7 dimanche
-            <textarea
-              className={`${inputClass} mt-1 min-h-40 w-full font-mono`}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              required
-            />
-          </label>
-        )}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-slate-400">
-        {dayNames.slice(1).map((day, index) => (
-          <span key={day}>
-            {index + 1} : {day}
-          </span>
-        ))}
-      </div>
-      {error && (
-        <p className="mt-2 text-sm text-red-700" role="alert">
-          {error}
-        </p>
-      )}
-      <Button type="submit" className="mt-3" disabled={busy}>
-        Enregistrer la grille
-      </Button>
-    </form>
-  );
-}

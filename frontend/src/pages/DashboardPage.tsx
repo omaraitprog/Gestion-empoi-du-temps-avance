@@ -112,7 +112,7 @@ export default function DashboardPage() {
       {
         to: '/admin/referentiels',
         title: 'Référentiels',
-        description: 'Départements, programmes, années, parcours, groupes, modules, salles, grilles.',
+        description: 'Départements, programmes, années, parcours, groupes, modules, salles.',
       },
       {
         to: '/admin/solver',

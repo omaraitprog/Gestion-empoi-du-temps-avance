@@ -41,7 +41,7 @@ type ApiConflict = {
   candidate_session_id?: string;
 };
 
-type TabId = 'all' | 'draft' | 'submitted' | 'published' | 'archived';
+type TabId = 'all' | 'draft' | 'submitted' | 'published';
 
 const PAGE_SIZE = 6;
 
@@ -76,6 +76,7 @@ export default function VersionsPage() {
   const [refuseReason, setRefuseReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<ApiConflict[]>([]);
+  const [showConflictChoice, setShowConflictChoice] = useState(false);
   const [tab, setTab] = useState<TabId>('all');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -127,19 +128,33 @@ export default function VersionsPage() {
   });
 
   const publish = useMutation({
-    mutationFn: ({ id, effective_from, reason }: { id: string; effective_from: string; reason: string }) =>
-      api.post(`/api/versions/${id}/publish`, { effective_from, reason }),
+    mutationFn: ({
+      id,
+      effective_from,
+      reason,
+      drop_conflicts,
+    }: {
+      id: string;
+      effective_from: string;
+      reason: string;
+      drop_conflicts?: boolean;
+    }) => api.post(`/api/versions/${id}/publish`, { effective_from, reason, drop_conflicts: drop_conflicts ?? false }),
     onSuccess: async () => {
       setError(null);
       setConflicts([]);
       setPublishId(null);
+      setShowConflictChoice(false);
       setReason('');
       setEffectiveFrom('');
       await client.invalidateQueries({ queryKey: ['versions'] });
     },
     onError: (err) => {
-      setConflicts(extractConflicts(err));
+      const list = extractConflicts(err);
+      setConflicts(list);
       setError(apiError(err, 'Publication impossible.'));
+      if (list.length > 0 && publishId) {
+        setShowConflictChoice(true);
+      }
     },
   });
 
@@ -211,7 +226,6 @@ export default function VersionsPage() {
             { id: 'draft', label: 'Brouillons' },
             { id: 'submitted', label: 'Soumises' },
             { id: 'published', label: 'Publiées' },
-            { id: 'archived', label: 'Archivées' },
           ]}
           value={tab}
           onChange={(id) => {
@@ -257,7 +271,7 @@ export default function VersionsPage() {
         <p className="mt-4 text-sm text-slate-400">{drafts.length} brouillon(s) à compléter dans votre département.</p>
       )}
 
-      {error && (
+      {error && !showConflictChoice && (
         <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-900" role="alert">
           <p className="font-medium">{error}</p>
           {conflicts.length > 0 && (
@@ -336,16 +350,35 @@ export default function VersionsPage() {
             header: 'Action',
             render: (v, active) => (
               <div className="flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
-                {v.status === 'draft' && (isCoordinator || isAdmin) && (
+                {v.status === 'draft' && isCoordinator && !isAdmin && (
                   <Button
                     type="button"
-                    variant={active ? 'secondary' : 'secondary'}
-                    className={active ? '!border-white/30 !bg-white/15 !text-white hover:!bg-white/25' : ''}
+                    variant="secondary"
                     disabled={submit.isPending}
                     onClick={() => submit.mutate(v.id)}
                   >
                     Soumettre
                   </Button>
+                )}
+                {v.status === 'draft' && isAdmin && (
+                  <>
+                    <Button
+                      type="button"
+                      className={active ? '!bg-white !text-[var(--color-sea)] hover:!bg-white/90' : ''}
+                      onClick={() => setPublishId(v.id)}
+                    >
+                      Accepter & publier
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={active ? 'secondary' : 'secondary'}
+                      className={active ? '!border-white/30 !bg-white/15 !text-white hover:!bg-white/25' : ''}
+                      disabled={submit.isPending}
+                      onClick={() => submit.mutate(v.id)}
+                    >
+                      Soumettre
+                    </Button>
+                  </>
                 )}
                 {isAdmin && v.status === 'submitted' && (
                   <>
@@ -366,7 +399,7 @@ export default function VersionsPage() {
                     </Button>
                   </>
                 )}
-                {isCoordinator && v.status === 'submitted' && (
+                {isCoordinator && !isAdmin && v.status === 'submitted' && (
                   <span className={`text-xs ${active ? 'text-white/80' : 'text-slate-400'}`}>
                     En attente admin
                   </span>
@@ -385,11 +418,14 @@ export default function VersionsPage() {
         onChange={setPage}
       />
 
-      {publishId && isAdmin && (
+      {publishId && isAdmin && !showConflictChoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/40 p-4">
           <div className="surface-elevated w-full max-w-md rounded-2xl p-6">
-            <h3 className="text-lg font-semibold">Confirmer la publication</h3>
-            <p className="mt-2 text-sm text-slate-500">Motif et date d’effet obligatoires. La version publiée précédente sera archivée.</p>
+            <h3 className="text-lg font-semibold">Accepter & publier</h3>
+            <p className="mt-2 text-sm text-slate-500">
+              Motif et date d’effet obligatoires. La version devient visible pour les acteurs et le calendrier
+              public. L’ancienne version publiée sera archivée.
+            </p>
             <div className="mt-4 space-y-3">
               <Field label="Date d’effet">
                 <Input type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} required />
@@ -399,7 +435,15 @@ export default function VersionsPage() {
               </Field>
             </div>
             <div className="mt-5 flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setPublishId(null)}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setPublishId(null);
+                  setConflicts([]);
+                  setError(null);
+                }}
+              >
                 Annuler
               </Button>
               <Button
@@ -410,6 +454,63 @@ export default function VersionsPage() {
                 Publier
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showConflictChoice && publishId && isAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/40 p-4">
+          <div className="surface-elevated flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl p-6">
+            <h3 className="text-lg font-semibold text-[var(--color-ink)]">Conflits détectés</h3>
+            <p className="mt-2 text-sm text-slate-500">
+              La version ne peut pas être publiée telle quelle. Choisis :
+            </p>
+            <ul className="mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto">
+              {conflicts.map((conflict, index) => (
+                <li
+                  key={`${conflict.type}-${conflict.candidate_session_id ?? ''}-${index}`}
+                  className="rounded-xl border border-red-100 bg-red-50/80 px-3 py-2 text-sm text-red-950"
+                >
+                  <p className="font-semibold">{conflict.label ?? conflict.type}</p>
+                  <p className="mt-1">{conflict.message}</p>
+                  {conflict.period_label && (
+                    <p className="mt-1 text-xs text-red-800/80">Plage : {conflict.period_label}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5 grid gap-2 sm:grid-cols-2">
+              <Button
+                type="button"
+                disabled={!reason || !effectiveFrom || publish.isPending}
+                onClick={() =>
+                  publish.mutate({
+                    id: publishId,
+                    effective_from: effectiveFrom,
+                    reason,
+                    drop_conflicts: true,
+                  })
+                }
+              >
+                {publish.isPending ? 'Publication…' : 'Publier sans les conflits'}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setShowConflictChoice(false);
+                  setPublishId(null);
+                  setConflicts([]);
+                  setError(null);
+                }}
+              >
+                Annuler (ne pas publier)
+              </Button>
+            </div>
+            <p className="mt-3 text-xs text-slate-400">
+              « Publier sans les conflits » retire les séances en erreur et garde uniquement les séances
+              valides.
+            </p>
           </div>
         </div>
       )}

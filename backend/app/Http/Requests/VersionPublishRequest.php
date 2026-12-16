@@ -16,6 +16,8 @@ class VersionPublishRequest extends FormRequest
         return [
             'effective_from' => ['required', 'date_format:Y-m-d'],
             'reason' => ['required', 'string', 'max:1000'],
+            /** Si true : retire les séances en conflit puis publie le reste. */
+            'drop_conflicts' => ['sometimes', 'boolean'],
         ];
     }
 }

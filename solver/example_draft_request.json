@@ -1,0 +1,57 @@
+{
+  "valid_from": "2026-09-01",
+  "valid_to": "2026-12-20",
+  "parametres": {
+    "timeout_s": 60,
+    "max_creneaux_par_jour": 3
+  },
+  "filieres": [
+    {
+      "program_code": "GLIN",
+      "effectif": 48,
+      "modules": [
+        {
+          "module_code": "GLIN-ALG501",
+          "charges": [
+            { "type": "cours", "creneaux_par_semaine": 1 },
+            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true },
+            { "type": "tp", "creneaux_par_semaine": 1, "necessite_groupes": true }
+          ],
+          "enseignants": ["enseignant01@uiz.ac.ma", "enseignant02@uiz.ac.ma"]
+        },
+        {
+          "module_code": "GLIN-BDD501",
+          "charges": [
+            { "type": "cours", "creneaux_par_semaine": 1 },
+            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true }
+          ],
+          "enseignants": ["enseignant02@uiz.ac.ma", "enseignant03@uiz.ac.ma"]
+        }
+      ]
+    },
+    {
+      "program_code": "CDL2",
+      "effectif": 40,
+      "modules": [
+        {
+          "module_code": "CDL2-COM301",
+          "charges": [
+            { "type": "cours", "creneaux_par_semaine": 1 },
+            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true }
+          ],
+          "enseignants": ["enseignant04@uiz.ac.ma"]
+        },
+        {
+          "module_code": "CDL2-DEV301",
+          "charges": [
+            { "type": "cours", "creneaux_par_semaine": 1 }
+          ],
+          "enseignants": ["enseignant05@uiz.ac.ma"]
+        }
+      ]
+    }
+  ],
+  "salles": ["Amphi 1", "Salle 101", "Salle 102", "Info2", "Info3"],
+  "indisponibilites": [],
+  "jours_bloques": []
+}

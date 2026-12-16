@@ -5,9 +5,23 @@ Génération automatique d'emplois du temps : contraintes dures **D1–D11** et 
 ## Prérequis
 
 - Python 3.9+ **64 bits**
-- `pip install -r requirements.txt` (à la racine du dépôt)
+- À la racine du dépôt :
 
-## Usage
+```bash
+python -m pip install -r requirements.txt
+```
+
+Sans OR-Tools, l’API admin `POST /api/admin/solver/drafts` renvoie une erreur explicite.
+
+Variables d’environnement Laravel (optionnel) :
+
+| Variable | Défaut |
+| --- | --- |
+| `SOLVER_PYTHON` | `python` |
+| `SOLVER_SCRIPT` | `../solver/solver.py` (relatif au dossier `backend`) |
+| `SOLVER_TIMEOUT` | `120` |
+
+## Usage CLI
 
 ```bash
 python solver/solver.py input.json output.json
@@ -19,9 +33,22 @@ Exemple fourni :
 python solver/solver.py solver/example_input.json solver/example_output.json
 ```
 
-Code de sortie : `0` si `optimal` / `faisable`, `3` si `impossible`, `1`/`2` en cas d'erreur d'environnement.
+Code de sortie : `0` si `optimal` / `faisable`, `3` si `impossible`, `1`/`2` en cas d’erreur d’environnement.
 
-## Entrée (`input.json`)
+## Génération de brouillons (admin)
+
+Depuis l’UI **Solver algorithm → Générer brouillons**, ou :
+
+```http
+POST /api/admin/solver/drafts
+```
+
+Le JSON admin référence des entités **déjà en base** (codes filières / modules, emails enseignants, noms de salles).  
+Exemple : [`example_draft_request.json`](example_draft_request.json).
+
+Flux : résolution BDD → problème solveur → OR-Tools → un `TimetableVersion` `draft` par filière + séances.
+
+## Entrée solveur (`input.json`)
 
 | Clé | Rôle |
 | --- | --- |

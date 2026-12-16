@@ -16,6 +16,7 @@ use App\Models\UserRole;
 use App\Scheduling\Conflict;
 use App\Scheduling\ConflictDetector;
 use App\Scheduling\CandidateSession;
+use App\Services\PublicApi\PublishedPdfService;
 use App\Services\PublicApi\PublicTimetableService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,10 @@ use Illuminate\Support\Facades\DB;
 
 class VersionWorkflowController extends Controller
 {
-    public function __construct(private readonly ConflictDetector $conflictDetector) {}
+    public function __construct(
+        private readonly ConflictDetector $conflictDetector,
+        private readonly PublishedPdfService $publishedPdfService,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -147,13 +151,40 @@ class VersionWorkflowController extends Controller
         $data = $request->validated();
         $item = $this->findVersion($version);
 
-        DB::transaction(function () use ($item, $data, $request) {
+        $dropped = 0;
+
+        DB::transaction(function () use ($item, $data, $request, &$dropped) {
             $track = AnnualTrack::query()->whereKey($item->annual_track_id)->lockForUpdate()->firstOrFail();
             $sessions = $this->versionSessions($item);
             $this->lockSessionResources($sessions);
             $lockedVersion = TimetableVersion::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
-            abort_unless($lockedVersion->status === TimetableVersion::STATUS_SUBMITTED, 409, 'Seule une version soumise peut être publiée.');
+            $from = $lockedVersion->status;
+            abort_unless(
+                in_array($from, [TimetableVersion::STATUS_DRAFT, TimetableVersion::STATUS_SUBMITTED], true),
+                409,
+                'Seule une version brouillon ou soumise peut être publiée.',
+            );
+
+            $dropConflicts = (bool) ($data['drop_conflicts'] ?? false);
+            if ($dropConflicts) {
+                $dropped = $this->dropConflictingSessions($lockedVersion);
+                $sessions = $this->versionSessions($lockedVersion);
+                $this->lockSessionResources($sessions);
+            }
+
             $this->assertConflictFree($sessions);
+
+            // Admin peut accepter un brouillon directement (draft → submitted → published).
+            if ($from === TimetableVersion::STATUS_DRAFT) {
+                $this->recordTransition(
+                    $lockedVersion,
+                    TimetableVersion::STATUS_DRAFT,
+                    TimetableVersion::STATUS_SUBMITTED,
+                    $request->user(),
+                    'Acceptation du brouillon pour publication',
+                );
+                $from = TimetableVersion::STATUS_SUBMITTED;
+            }
 
             $previousVersions = $track->versions()->where('status', TimetableVersion::STATUS_PUBLISHED)
                 ->where('id', '!=', $lockedVersion->id)->lockForUpdate()->get();
@@ -167,18 +198,28 @@ class VersionWorkflowController extends Controller
                     'Remplacée par la version '.$lockedVersion->number,
                 );
             }
+
+            $reason = $data['reason'];
+            if ($dropped > 0) {
+                $reason .= " — {$dropped} séance(s) en conflit retirée(s) avant publication.";
+            }
+
             $lockedVersion->update([
                 'status' => TimetableVersion::STATUS_PUBLISHED,
                 'effective_from' => $data['effective_from'],
-                'reason' => $data['reason'],
+                'reason' => $reason,
             ]);
-            $this->recordTransition($lockedVersion, TimetableVersion::STATUS_SUBMITTED, TimetableVersion::STATUS_PUBLISHED, $request->user(), $data['reason']);
+            $this->recordTransition($lockedVersion, $from, TimetableVersion::STATUS_PUBLISHED, $request->user(), $reason);
         }, 3);
 
         $published = $item->fresh()->load('transitions.actor');
         PublicTimetableService::invalidateForVersion($published);
+        $this->publishedPdfService->generateAndStore($published);
 
-        return response()->json(['data' => $this->serialize($published)]);
+        $payload = $this->serialize($published);
+        $payload['dropped_sessions'] = $dropped;
+
+        return response()->json(['data' => $payload]);
     }
 
     public function reject(VersionRejectRequest $request, string $version): JsonResponse
@@ -218,8 +259,11 @@ class VersionWorkflowController extends Controller
         ])->orderBy('id')->get();
     }
 
-    /** @param \Illuminate\Database\Eloquent\Collection<int, TimetableSession> $sessions */
-    private function assertConflictFree($sessions): void
+    /**
+     * @param  \Illuminate\Database\Eloquent\Collection<int, TimetableSession>  $sessions
+     * @return list<array<string, mixed>>
+     */
+    private function collectBlockingConflicts($sessions): array
     {
         $conflicts = [];
         foreach ($sessions as $session) {
@@ -232,12 +276,76 @@ class VersionWorkflowController extends Controller
             }
         }
 
+        return array_values($conflicts);
+    }
+
+    /** @param \Illuminate\Database\Eloquent\Collection<int, TimetableSession> $sessions */
+    private function assertConflictFree($sessions): void
+    {
+        $conflicts = $this->collectBlockingConflicts($sessions);
         if ($conflicts !== []) {
             abort(response()->json([
                 'message' => 'La version contient des conflits et ne peut pas changer d’état.',
-                'conflicts' => array_values($conflicts),
+                'conflicts' => $conflicts,
             ], 409));
         }
+    }
+
+    /**
+     * Retire les séances en erreur (capacité, croisement externe, ou le 2ᵉ d’une paire interne)
+     * jusqu’à ce que la version soit propre. Retourne le nombre de séances supprimées.
+     */
+    private function dropConflictingSessions(TimetableVersion $version): int
+    {
+        $dropped = 0;
+
+        for ($guard = 0; $guard < 50; $guard++) {
+            $sessions = $this->versionSessions($version);
+            $conflicts = $this->collectBlockingConflicts($sessions);
+            if ($conflicts === []) {
+                break;
+            }
+
+            $ours = $sessions->pluck('public_id')->filter()->all();
+            $oursSet = array_fill_keys($ours, true);
+            $toRemove = [];
+
+            foreach ($conflicts as $conflict) {
+                $candidate = $conflict['candidate_session_id'] ?? null;
+                $other = $conflict['session_id'] ?? null;
+                if (! is_string($candidate) || $candidate === '') {
+                    continue;
+                }
+
+                if (! is_string($other) || $other === '' || ! isset($oursSet[$other])) {
+                    // Conflit « solo » (capacité…) ou contre une ressource externe : retirer la séance candidate.
+                    $toRemove[$candidate] = true;
+                    continue;
+                }
+
+                // Paire interne : garder la plus ancienne (plus petit id), retirer l’autre.
+                $toRemove[$candidate > $other ? $candidate : $other] = true;
+            }
+
+            if ($toRemove === []) {
+                break;
+            }
+
+            $ids = array_keys($toRemove);
+            $batch = TimetableSession::query()
+                ->where('timetable_version_id', $version->id)
+                ->whereIn('public_id', $ids)
+                ->get();
+
+            foreach ($batch as $session) {
+                $session->groups()->detach();
+                $session->teachers()->detach();
+                $session->delete();
+                $dropped++;
+            }
+        }
+
+        return $dropped;
     }
 
     /** @param \Illuminate\Database\Eloquent\Collection<int, TimetableSession> $sessions */

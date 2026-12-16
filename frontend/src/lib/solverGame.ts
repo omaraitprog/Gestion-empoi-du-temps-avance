@@ -148,6 +148,16 @@ function asInt(value: unknown, label: string): number {
   return Math.trunc(n);
 }
 
+/** JSON admin « Générer brouillons » (filières / codes), pas le format démo solveur. */
+export function isDraftRequestJson(data: unknown): boolean {
+  if (!data || typeof data !== 'object') return false;
+  const obj = data as Record<string, unknown>;
+  if (!Array.isArray(obj.filieres) || obj.filieres.length === 0) return false;
+  return obj.filieres.every(
+    (f) => f && typeof f === 'object' && typeof (f as { program_code?: unknown }).program_code === 'string',
+  );
+}
+
 function normalizeDay(value: string) {
   return value.toLowerCase().trim();
 }
@@ -255,7 +265,20 @@ export function parseSolverJson(raw: unknown): SolverProblem {
     ];
   }
 
-  const salles = ((data.salles as SolverSalle[] | undefined) ?? []).map((s) => ({
+  if (isDraftRequestJson(data)) {
+    throw new Error(
+      'Ce JSON est un fichier « Générer brouillons » (filières). Ouvre l’onglet Générer brouillons pour l’importer.',
+    );
+  }
+
+  const sallesRaw = (data.salles as unknown[] | undefined) ?? [];
+  if (sallesRaw.some((s) => typeof s === 'string')) {
+    throw new Error(
+      'Les salles doivent être des objets { id, nom, type, capacite }. Pour glin_draft_request.json, utilise l’onglet Générer brouillons.',
+    );
+  }
+
+  const salles = (sallesRaw as SolverSalle[]).map((s) => ({
     ...s,
     id: asInt(s.id, 'salle.id'),
     type: String(s.type || 'classroom').toLowerCase(),

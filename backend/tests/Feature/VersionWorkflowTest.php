@@ -65,6 +65,141 @@ class VersionWorkflowTest extends TestCase
         $this->assertNotNull($draft->fresh()->effective_from);
     }
 
+    public function test_admin_can_accept_and_publish_draft_directly(): void
+    {
+        $admin = User::query()->where('email', 'admin@univ.local')->firstOrFail();
+        $track = AnnualTrack::query()->whereHas('program', fn ($q) => $q->where('code', 'GLIN'))->with('program')->firstOrFail();
+        $previous = $track->publishedVersion()->first();
+
+        $draftId = $this->actingAs($admin)->postJson('/api/versions', [
+            'annual_track_id' => $track->public_id,
+            'copy_published' => false,
+            'reason' => 'Brouillon solver à accepter',
+        ])->assertCreated()->json('data.id');
+
+        TimetableVersion::query()
+            ->where('status', TimetableVersion::STATUS_PUBLISHED)
+            ->where('annual_track_id', '!=', $track->id)
+            ->update(['status' => TimetableVersion::STATUS_ARCHIVED]);
+
+        $module = Module::query()->whereHas('annualTracks', fn ($q) => $q->where('annual_tracks.id', $track->id))->firstOrFail();
+        $group = StudentGroup::query()->where('annual_track_id', $track->id)->where('kind', 'promotion')->firstOrFail();
+        $room = Room::query()->where('name', 'Amphi 1')->firstOrFail();
+        $teacher = User::query()->where('email', 'enseignant01@uiz.ac.ma')->firstOrFail();
+
+        $this->actingAs($admin)->postJson('/api/sessions', [
+            'version_id' => $draftId,
+            'module_id' => $module->public_id,
+            'type' => 'Cours',
+            'category' => 'regular',
+            'kind' => 'one_off',
+            'event_date' => '2026-12-10',
+            'start_time' => '08:30',
+            'end_time' => '10:15',
+            'mode' => 'onsite',
+            'room_id' => $room->public_id,
+            'group_ids' => [$group->public_id],
+            'teacher_ids' => [$teacher->public_id],
+        ])->assertCreated();
+
+        $this->actingAs($admin)->postJson('/api/versions/'.$draftId.'/publish', [
+            'effective_from' => '2026-12-01',
+            'reason' => 'Accepté et publié par l’admin',
+        ])->assertOk()->assertJsonPath('data.status', TimetableVersion::STATUS_PUBLISHED);
+
+        $this->assertSame(TimetableVersion::STATUS_PUBLISHED, TimetableVersion::query()->where('public_id', $draftId)->value('status'));
+        if ($previous) {
+            $this->assertSame(TimetableVersion::STATUS_ARCHIVED, $previous->fresh()->status);
+        }
+    }
+
+    public function test_admin_can_publish_after_dropping_conflicting_sessions(): void
+    {
+        $admin = User::query()->where('email', 'admin@univ.local')->firstOrFail();
+        $track = AnnualTrack::query()->whereHas('program', fn ($q) => $q->where('code', 'GLIN'))->firstOrFail();
+
+        $draftId = $this->actingAs($admin)->postJson('/api/versions', [
+            'annual_track_id' => $track->public_id,
+            'copy_published' => false,
+            'reason' => 'Brouillon avec conflit capacité',
+        ])->assertCreated()->json('data.id');
+
+        TimetableVersion::query()
+            ->where('status', TimetableVersion::STATUS_PUBLISHED)
+            ->where('annual_track_id', '!=', $track->id)
+            ->update(['status' => TimetableVersion::STATUS_ARCHIVED]);
+
+        $module = Module::query()->whereHas('annualTracks', fn ($q) => $q->where('annual_tracks.id', $track->id))->firstOrFail();
+        $group = StudentGroup::query()->where('annual_track_id', $track->id)->where('kind', 'promotion')->firstOrFail();
+        $group->update(['size' => 40]);
+        $smallRoom = Room::query()->where('name', 'Info6')->firstOrFail();
+        $okRoom = Room::query()->where('name', 'Amphi 1')->firstOrFail();
+        $teacher = User::query()->where('email', 'enseignant02@uiz.ac.ma')->firstOrFail();
+
+        $bad = $this->actingAs($admin)->postJson('/api/sessions', [
+            'version_id' => $draftId,
+            'module_id' => $module->public_id,
+            'type' => 'TP',
+            'category' => 'regular',
+            'kind' => 'one_off',
+            'event_date' => '2026-12-11',
+            'start_time' => '08:30',
+            'end_time' => '10:15',
+            'mode' => 'onsite',
+            'room_id' => $smallRoom->public_id,
+            'group_ids' => [$group->public_id],
+            'teacher_ids' => [$teacher->public_id],
+        ]);
+        // Bypass API capacity block if any — create via model when needed.
+        if ($bad->status() >= 400) {
+            $version = TimetableVersion::query()->where('public_id', $draftId)->firstOrFail();
+            $badSession = $version->sessions()->create([
+                'module_id' => $module->id,
+                'type' => 'TP',
+                'category' => 'regular',
+                'kind' => 'one_off',
+                'event_date' => '2026-12-11',
+                'start_time' => '08:30',
+                'end_time' => '10:15',
+                'mode' => 'onsite',
+                'room_id' => $smallRoom->id,
+            ]);
+            $badSession->groups()->sync([$group->id]);
+            $badSession->teachers()->sync([$teacher->id]);
+        }
+
+        $this->actingAs($admin)->postJson('/api/sessions', [
+            'version_id' => $draftId,
+            'module_id' => $module->public_id,
+            'type' => 'Cours',
+            'category' => 'regular',
+            'kind' => 'one_off',
+            'event_date' => '2026-12-12',
+            'start_time' => '10:30',
+            'end_time' => '12:15',
+            'mode' => 'onsite',
+            'room_id' => $okRoom->public_id,
+            'group_ids' => [$group->public_id],
+            'teacher_ids' => [$teacher->public_id],
+        ])->assertCreated();
+
+        $this->actingAs($admin)->postJson('/api/versions/'.$draftId.'/publish', [
+            'effective_from' => '2026-12-01',
+            'reason' => 'Publication stricte',
+        ])->assertStatus(409)->assertJsonStructure(['conflicts']);
+
+        $this->actingAs($admin)->postJson('/api/versions/'.$draftId.'/publish', [
+            'effective_from' => '2026-12-01',
+            'reason' => 'Publication sans conflits',
+            'drop_conflicts' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.status', TimetableVersion::STATUS_PUBLISHED);
+
+        $version = TimetableVersion::query()->where('public_id', $draftId)->firstOrFail();
+        $this->assertSame(1, $version->sessions()->count());
+        $this->assertTrue(str_contains((string) $version->reason, 'séance'));
+    }
+
     public function test_coordinator_cannot_publish_and_conflict_blocks_submission(): void
     {
         [, $coordinator, $track] = $this->actorsAndPublishedTrack();
