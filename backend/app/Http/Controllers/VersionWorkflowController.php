@@ -165,11 +165,10 @@ class VersionWorkflowController extends Controller
                 'Seule une version brouillon ou soumise peut être publiée.',
             );
 
-            $dropConflicts = (bool) ($data['drop_conflicts'] ?? false);
-            if ($dropConflicts) {
-                $dropped = $this->dropConflictingSessions($lockedVersion);
-                $sessions = $this->versionSessions($lockedVersion);
-                $this->lockSessionResources($sessions);
+            if ((bool) ($data['drop_conflicts'] ?? false)) {
+                abort(response()->json([
+                    'message' => 'Les séances en conflit ne peuvent pas être retirées. Tous les modules de la filière doivent rester dans l’emploi du temps.',
+                ], 422));
             }
 
             $this->assertConflictFree($sessions);

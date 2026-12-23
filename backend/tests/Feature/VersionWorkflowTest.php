@@ -113,7 +113,7 @@ class VersionWorkflowTest extends TestCase
         }
     }
 
-    public function test_admin_can_publish_after_dropping_conflicting_sessions(): void
+    public function test_admin_cannot_publish_by_dropping_conflicting_sessions(): void
     {
         $admin = User::query()->where('email', 'admin@univ.local')->firstOrFail();
         $track = AnnualTrack::query()->whereHas('program', fn ($q) => $q->where('code', 'GLIN'))->firstOrFail();
@@ -192,12 +192,11 @@ class VersionWorkflowTest extends TestCase
             'effective_from' => '2026-12-01',
             'reason' => 'Publication sans conflits',
             'drop_conflicts' => true,
-        ])->assertOk()
-            ->assertJsonPath('data.status', TimetableVersion::STATUS_PUBLISHED);
+        ])->assertStatus(422);
 
         $version = TimetableVersion::query()->where('public_id', $draftId)->firstOrFail();
-        $this->assertSame(1, $version->sessions()->count());
-        $this->assertTrue(str_contains((string) $version->reason, 'séance'));
+        $this->assertSame(TimetableVersion::STATUS_DRAFT, $version->status);
+        $this->assertSame(2, $version->sessions()->count());
     }
 
     public function test_coordinator_cannot_publish_and_conflict_blocks_submission(): void

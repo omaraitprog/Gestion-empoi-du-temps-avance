@@ -463,7 +463,8 @@ export default function VersionsPage() {
           <div className="surface-elevated flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl p-6">
             <h3 className="text-lg font-semibold text-[var(--color-ink)]">Conflits détectés</h3>
             <p className="mt-2 text-sm text-slate-500">
-              La version ne peut pas être publiée telle quelle. Choisis :
+              La version ne peut pas être publiée tant que ces conflits existent. Corrigez les séances
+              concernées : aucun module ne peut être retiré.
             </p>
             <ul className="mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto">
               {conflicts.map((conflict, index) => (
@@ -479,21 +480,7 @@ export default function VersionsPage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-5 grid gap-2 sm:grid-cols-2">
-              <Button
-                type="button"
-                disabled={!reason || !effectiveFrom || publish.isPending}
-                onClick={() =>
-                  publish.mutate({
-                    id: publishId,
-                    effective_from: effectiveFrom,
-                    reason,
-                    drop_conflicts: true,
-                  })
-                }
-              >
-                {publish.isPending ? 'Publication…' : 'Publier sans les conflits'}
-              </Button>
+            <div className="mt-5 flex justify-end">
               <Button
                 type="button"
                 variant="secondary"
@@ -504,13 +491,9 @@ export default function VersionsPage() {
                   setError(null);
                 }}
               >
-                Annuler (ne pas publier)
+                Fermer
               </Button>
             </div>
-            <p className="mt-3 text-xs text-slate-400">
-              « Publier sans les conflits » retire les séances en erreur et garde uniquement les séances
-              valides.
-            </p>
           </div>
         </div>
       )}

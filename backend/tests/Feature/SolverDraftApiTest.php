@@ -52,7 +52,10 @@ class SolverDraftApiTest extends TestCase
                 ],
             ]);
         $this->assertIsArray($response->json('data.conflicts'));
-        $this->assertNotEmpty($response->json('data.conflicts'));
+        $this->assertSame(
+            [],
+            collect($response->json('data.conflicts'))->where('type', 'group_hierarchy')->values()->all()
+        );
         $this->assertNotEmpty($response->json('data.placements'));
 
         $this->assertSame(
@@ -73,6 +76,10 @@ class SolverDraftApiTest extends TestCase
             $this->assertTrue(
                 $draft->sessions()->where('kind', TimetableSession::KIND_RECURRING)->exists()
             );
+            foreach ($draft->sessions()->where('type', 'cours')->with('groups')->get() as $cours) {
+                $this->assertCount(1, $cours->groups);
+                $this->assertSame('promotion', $cours->groups->first()?->kind);
+            }
         }
     }
 
@@ -173,6 +180,8 @@ class SolverDraftApiTest extends TestCase
         $this->actingAs($admin)->postJson('/api/admin/solver/drafts', $payload)->assertCreated();
 
         $this->assertNotNull($captured);
+        $this->assertIsArray($captured['occupations'] ?? null);
+        $this->assertNotEmpty($captured['occupations']);
         $cours = collect($captured['seances'])->firstWhere('type', 'cours');
         $this->assertNotNull($cours);
         $this->assertSame(2, $cours['duree_creneaux']);

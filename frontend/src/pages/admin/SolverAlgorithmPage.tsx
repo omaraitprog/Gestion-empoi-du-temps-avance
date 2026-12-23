@@ -338,7 +338,7 @@ export default function SolverAlgorithmPage() {
           setShowPublishConflictChoice(true);
           pushGenMsg({
             role: 'conflict',
-            text: `${list.length} conflit${list.length > 1 ? 's' : ''} existant${list.length > 1 ? 's' : ''} : publier sans les séances en erreur, ou annuler.`,
+            text: `${list.length} conflit${list.length > 1 ? 's' : ''} existant${list.length > 1 ? 's' : ''} : publication bloquée, aucun module ne peut être retiré.`,
             detail: list.map(conflictDetail),
           });
         }
@@ -809,7 +809,10 @@ export default function SolverAlgorithmPage() {
             <h3 className="text-lg font-semibold text-[var(--color-ink)]">
               Conflits — {publishTarget.program_code} · v{publishTarget.number}
             </h3>
-            <p className="mt-2 text-sm text-slate-500">Choisis comment continuer :</p>
+            <p className="mt-2 text-sm text-slate-500">
+              La publication est bloquée tant que ces conflits existent. Relancez le solveur pour replacer
+              toutes les séances : aucun module ne peut être retiré.
+            </p>
             <ul className="mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto">
               {publishConflicts.map((conflict, index) => (
                 <li
@@ -824,14 +827,7 @@ export default function SolverAlgorithmPage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-5 grid gap-2 sm:grid-cols-2">
-              <Button
-                type="button"
-                disabled={publishBusy}
-                onClick={() => void confirmPublish(true)}
-              >
-                {publishBusy ? 'Publication…' : 'Publier sans les conflits'}
-              </Button>
+            <div className="mt-5 flex justify-end">
               <Button
                 type="button"
                 variant="secondary"
@@ -845,12 +841,9 @@ export default function SolverAlgorithmPage() {
                   });
                 }}
               >
-                Annuler (ne pas publier)
+                Fermer
               </Button>
             </div>
-            <p className="mt-3 text-xs text-slate-400">
-              L’option 1 retire les séances en erreur et publie uniquement les séances valides.
-            </p>
           </div>
         </div>
       )}

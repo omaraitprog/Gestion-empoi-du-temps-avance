@@ -105,6 +105,9 @@ class Probleme:
     max_creneaux_par_jour: int
     timeout_s: float
     poids: dict[str, int]
+    occupations_salles: set[tuple[int, str, int]] = field(default_factory=set)
+    occupations_enseignants: set[tuple[int, str, int]] = field(default_factory=set)
+    occupations_groupes: set[tuple[int, str, int]] = field(default_factory=set)
     # index utiles
     creneau_by_id: dict[int, Creneau] = field(default_factory=dict)
     creneau_by_num: dict[int, Creneau] = field(default_factory=dict)
@@ -265,6 +268,21 @@ def charger_probleme(data: dict[str, Any]) -> Probleme:
 
     jours_bloques = {str(j).lower().strip() for j in (data.get("jours_bloques") or [])}
 
+    occupations_salles: set[tuple[int, str, int]] = set()
+    occupations_enseignants: set[tuple[int, str, int]] = set()
+    occupations_groupes: set[tuple[int, str, int]] = set()
+    for raw in data.get("occupations") or []:
+        jour = str(raw.get("jour") or "").lower().strip()
+        if not jour:
+            continue
+        creneau = _as_int(raw.get("creneau", raw.get("creneau_id")), "occupation.creneau")
+        if raw.get("salle") is not None:
+            occupations_salles.add((_as_int(raw["salle"], "occupation.salle"), jour, creneau))
+        for enseignant in raw.get("enseignants") or []:
+            occupations_enseignants.add((_as_int(enseignant, "occupation.enseignant"), jour, creneau))
+        for groupe in raw.get("groupes") or []:
+            occupations_groupes.add((_as_int(groupe, "occupation.groupe"), jour, creneau))
+
     probleme = Probleme(
         jours=[j.lower().strip() for j in jours],
         creneaux=creneaux,
@@ -277,6 +295,9 @@ def charger_probleme(data: dict[str, Any]) -> Probleme:
         max_creneaux_par_jour=_as_int(params.get("max_creneaux_par_jour", 3), "max_creneaux_par_jour"),
         timeout_s=float(params.get("timeout_s", 120)),
         poids=poids,
+        occupations_salles=occupations_salles,
+        occupations_enseignants=occupations_enseignants,
+        occupations_groupes=occupations_groupes,
     )
     probleme.creneau_by_id = {c.id: c for c in creneaux}
     probleme.creneau_by_num = {c.num: c for c in creneaux}
@@ -338,6 +359,57 @@ def resoudre_creneau_ref(probleme: Probleme, ref: int) -> Creneau | None:
     if ref in probleme.creneau_by_num:
         return probleme.creneau_by_num[ref]
     return None
+
+
+def _creneau_refs(probleme: Probleme, creneau: int) -> set[int]:
+    refs = {creneau}
+    found = probleme.creneau_by_id.get(creneau) or probleme.creneau_by_num.get(creneau)
+    if found is not None:
+        refs.add(found.id)
+        refs.add(found.num)
+    return refs
+
+
+def _groupe_et_lies(probleme: Probleme, gid: int) -> set[int]:
+    lies = {gid}
+    cur = probleme.groupes.get(gid)
+    seen: set[int] = set()
+    while cur is not None and cur.parent_id is not None and cur.parent_id not in seen:
+        seen.add(cur.parent_id)
+        lies.add(cur.parent_id)
+        cur = probleme.groupes.get(cur.parent_id)
+    for other in probleme.groupes.values():
+        parent = other.parent_id
+        visited: set[int] = set()
+        while parent is not None and parent not in visited:
+            if parent == gid:
+                lies.add(other.id)
+                break
+            visited.add(parent)
+            nxt = probleme.groupes.get(parent)
+            parent = nxt.parent_id if nxt else None
+    return lies
+
+
+def _occupation_existante(
+    probleme: Probleme,
+    seance: Seance,
+    jour: str,
+    occupied: list[Creneau],
+    salle_id: int | None,
+    enseignant: int,
+) -> bool:
+    for creneau in occupied:
+        refs = _creneau_refs(probleme, creneau.id) | _creneau_refs(probleme, creneau.num)
+        if salle_id is not None and any((salle_id, jour, ref) in probleme.occupations_salles for ref in refs):
+            return True
+        if any((enseignant, jour, ref) in probleme.occupations_enseignants for ref in refs):
+            return True
+        for gid in seance.groupes:
+            for lie in _groupe_et_lies(probleme, gid):
+                if any((lie, jour, ref) in probleme.occupations_groupes for ref in refs):
+                    return True
+    return False
 
 
 def groupes_en_conflit(probleme: Probleme, gids_a: list[int], gids_b: list[int]) -> bool:
@@ -430,6 +502,9 @@ def construire_et_resoudre(probleme: Probleme) -> dict[str, Any]:
                     for ens in seance.enseignants_possibles:
                         # D9 : indisponibilités strictes
                         if _est_indisponible_stricte(probleme, ens, jour, occupied):
+                            continue
+                        # Séances déjà publiées : salle, enseignant ou groupe déjà pris
+                        if _occupation_existante(probleme, seance, jour, occupied, salle_id, ens):
                             continue
 
                         key = (seance.id, jour, debut.id, salle_id, ens)

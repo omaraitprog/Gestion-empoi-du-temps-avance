@@ -10,6 +10,8 @@ use App\Models\Room;
 use App\Models\ScheduleGrid;
 use App\Models\StudentGroup;
 use App\Models\TeacherUnavailability;
+use App\Models\TimetableSession;
+use App\Models\TimetableVersion;
 use App\Models\User;
 use App\Models\UserRole;
 use Carbon\Carbon;
@@ -269,13 +271,16 @@ class SolverProblemBuilder
                             }
                         } else {
                             $sid = $nextSeanceId++;
-                            $groupIds = $groups->pluck('id')->values()->all();
+                            // Le solveur bloque toute la promotion ; l’import ne rattache que ce groupe,
+                            // sinon promotion + sous-groupes déclenchent un faux conflit de hiérarchie.
+                            $solverGroupIds = $groups->pluck('id')->values()->all();
+                            $groupIds = [$promotion->id];
                             $effectif = (int) ($groupesPayload[$promotion->id]['effectif'] ?? $promotion->size ?? 0);
                             $seancesPayload[] = [
                                 'id' => $sid,
                                 'module' => $module->id,
                                 'type' => $type,
-                                'groupes' => $groupIds,
+                                'groupes' => $solverGroupIds,
                                 'classe_id' => $promotion->id,
                                 'effectif' => $effectif,
                                 'enseignants_possibles' => $teacherIds,
@@ -327,6 +332,12 @@ class SolverProblemBuilder
             'enseignants' => array_values($enseignantsPayload),
             'seances' => $seancesPayload,
             'indisponibilites' => $indis,
+            'occupations' => $this->publishedOccupations(
+                array_keys($mapping->tracks),
+                $validFrom,
+                $validTo,
+                $creneaux,
+            ),
             'jours_bloques' => $joursBloques,
             'parametres' => [
                 'max_creneaux_par_jour' => (int) ($params['max_creneaux_par_jour'] ?? 3),
@@ -658,6 +669,94 @@ class SolverProblemBuilder
         }
 
         return $out;
+    }
+
+    /**
+     * Occupations déjà publiées des autres parcours : salles, enseignants et groupes.
+     * Le parcours en cours de génération est exclu, car sa version publiée sera remplacée.
+     *
+     * @param  list<int>  $generatedTrackIds
+     * @param  list<array<string, mixed>>  $creneaux
+     * @return list<array<string, mixed>>
+     */
+    private function publishedOccupations(array $generatedTrackIds, string $validFrom, ?string $validTo, array $creneaux): array
+    {
+        $sessions = TimetableSession::query()
+            ->whereHas('version', function ($versions) use ($generatedTrackIds) {
+                $versions->where('status', TimetableVersion::STATUS_PUBLISHED)
+                    ->whereNotIn('annual_track_id', $generatedTrackIds);
+            })
+            ->with(['groups:id', 'teachers:id', 'room:id'])
+            ->get();
+
+        $occupations = [];
+        foreach ($sessions as $session) {
+            if (! $this->sessionOverlapsWindow($session, $validFrom, $validTo)) {
+                continue;
+            }
+
+            $jour = $this->sessionJour($session, $validFrom, $validTo);
+            if ($jour === null) {
+                continue;
+            }
+
+            $start = substr((string) $session->start_time, 0, 5);
+            $end = substr((string) $session->end_time, 0, 5);
+            $teacherIds = $session->teachers->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $groupIds = $session->groups->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $roomId = $session->mode === TimetableSession::MODE_ONSITE ? $session->room_id : null;
+
+            foreach ($creneaux as $creneau) {
+                $slotStart = (string) ($creneau['heure_debut'] ?? '');
+                $slotEnd = (string) ($creneau['heure_fin'] ?? '');
+                if ($slotStart === '' || $slotEnd === '' || ! ($slotStart < $end && $start < $slotEnd)) {
+                    continue;
+                }
+
+                $occupations[] = [
+                    'jour' => $jour,
+                    'creneau' => (int) ($creneau['id'] ?? $creneau['num'] ?? 0),
+                    'salle' => $roomId !== null ? (int) $roomId : null,
+                    'enseignants' => $teacherIds,
+                    'groupes' => $groupIds,
+                ];
+            }
+        }
+
+        return $occupations;
+    }
+
+    private function sessionOverlapsWindow(TimetableSession $session, string $validFrom, ?string $validTo): bool
+    {
+        if ($session->kind === TimetableSession::KIND_ONE_OFF) {
+            $date = $session->event_date?->toDateString();
+            if ($date === null) {
+                return false;
+            }
+            $to = $validTo ?: $validFrom;
+
+            return $date >= $validFrom && $date <= $to;
+        }
+
+        $sessionFrom = $session->valid_from?->toDateString() ?: '0000-01-01';
+        $sessionTo = $session->valid_to?->toDateString() ?: '9999-12-31';
+        $windowTo = $validTo ?: '9999-12-31';
+
+        return $sessionFrom <= $windowTo && $validFrom <= $sessionTo;
+    }
+
+    private function sessionJour(TimetableSession $session, string $validFrom, ?string $validTo): ?string
+    {
+        if ($session->kind === TimetableSession::KIND_ONE_OFF) {
+            $date = $session->event_date?->toDateString();
+            if ($date === null || ! $this->sessionOverlapsWindow($session, $validFrom, $validTo)) {
+                return null;
+            }
+
+            return self::JOURS[(int) Carbon::parse($date)->dayOfWeekIso] ?? null;
+        }
+
+        return self::JOURS[(int) $session->day_of_week] ?? null;
     }
 
     /**
