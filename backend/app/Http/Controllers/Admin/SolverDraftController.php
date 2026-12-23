@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\TimetableVersion;
+use App\Scheduling\VersionConflictCollector;
 use App\Services\Solver\SolverDraftImporter;
 use App\Services\Solver\SolverPlacementPresenter;
 use App\Services\Solver\SolverProblemBuilder;
@@ -20,6 +22,7 @@ class SolverDraftController extends Controller
         private readonly SolverRunner $runner,
         private readonly SolverDraftImporter $importer,
         private readonly SolverPlacementPresenter $presenter,
+        private readonly VersionConflictCollector $conflictCollector,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -28,6 +31,9 @@ class SolverDraftController extends Controller
         if ($payload === []) {
             throw ValidationException::withMessages(['json' => 'Corps JSON vide.']);
         }
+
+        $solverTimeout = (int) config('solver.timeout', 120);
+        set_time_limit(max(180, $solverTimeout + 60));
 
         try {
             [$problem, $mapping] = $this->builder->build($payload);
@@ -64,6 +70,20 @@ class SolverDraftController extends Controller
             throw ValidationException::withMessages(['import' => $e->getMessage()]);
         }
 
+        $conflicts = [];
+        foreach ($versions as $created) {
+            $version = TimetableVersion::query()
+                ->with('annualTrack.program')
+                ->where('public_id', $created['id'])
+                ->first();
+            if ($version === null) {
+                continue;
+            }
+            foreach ($this->conflictCollector->blockingForVersion($version) as $conflict) {
+                $conflicts[] = $conflict;
+            }
+        }
+
         return response()->json([
             'data' => [
                 'statut' => $statut,
@@ -71,6 +91,7 @@ class SolverDraftController extends Controller
                 'placements' => $placements,
                 'meta' => $result['meta'] ?? null,
                 'contraintes_bloquees' => $result['contraintes_bloquees'] ?? [],
+                'conflicts' => $conflicts,
             ],
         ], 201);
     }

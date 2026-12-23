@@ -113,6 +113,7 @@ const byPath: Record<string, (p: IconProps) => React.ReactNode> = {
   '/app/versions': IconLayers,
   '/app/avis/validation': IconBell,
   '/app/periodes': IconClock,
+  '/app/salles-libres': IconSearch,
   '/app/indisponibilites-departement': IconClock,
   '/app/mon-planning': IconCalendar,
   '/app/indisponibilites': IconClock,

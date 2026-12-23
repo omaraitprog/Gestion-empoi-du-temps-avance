@@ -23,7 +23,7 @@ type ApiAnnouncement = {
   inter_department?: boolean;
 };
 
-type TabId = 'all' | 'local' | 'inter';
+type TabId = 'all' | 'local';
 
 const PAGE_SIZE = 6;
 
@@ -75,7 +75,6 @@ export default function AnnouncementsQueuePage() {
 
   const filtered = useMemo(() => {
     if (tab === 'local') return pending.filter((item) => !item.inter_department);
-    if (tab === 'inter') return pending.filter((item) => item.inter_department);
     return pending;
   }, [pending, tab]);
 
@@ -108,7 +107,6 @@ export default function AnnouncementsQueuePage() {
           tabs={[
             { id: 'all', label: 'Tous' },
             { id: 'local', label: 'Département' },
-            { id: 'inter', label: 'Inter-départements' },
           ]}
           value={tab}
           onChange={(id) => {

@@ -57,10 +57,12 @@ Flux : résolution BDD → problème solveur → OR-Tools → un `TimetableVersi
 | `salles` | `id`, `type` (`amphi` / `classroom` / `computer` / `lab`…), `capacite` |
 | `groupes` | `id`, `classe_id`, `parent_id`, `effectif` |
 | `enseignants` | `id`, `nom` |
-| `seances` | À placer : `type`, `groupes`, `effectif`, `enseignants_possibles`, `duree_creneaux`, `parallel_key` (D11) |
+| `seances` | À placer : `type`, `groupes`, `effectif`, `enseignants_possibles`, `duree_creneaux`, `en_ligne`, `parallel_key` (D11) |
 | `indisponibilites` | `enseignant`, `jour`, `creneau`, `stricte`, `poids` |
-| `jours_bloques` | Jours exclus (D10) |
+| `jours_bloques` | Jours exclus (D10) — côté Laravel, fusionnés avec les jours entièrement couverts par DS/rattrapage sur `valid_from`…`valid_to` |
 | `parametres` | `max_creneaux_par_jour`, `timeout_s`, `poids` (S1–S7) |
+
+Dans la requête admin (`example_draft_request.json`), chaque charge peut porter `duree_creneaux` (1–4) et `en_ligne` (bool).
 
 ## Sortie (`output.json`)
 

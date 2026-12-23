@@ -3,6 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../../api/client';
 import Badge from '../../components/ui/Badge';
 import { Field, Select } from '../../components/ui/Field';
+import { useAuth } from '../../auth/AuthContext';
+import { hasRole } from '../../lib/roles';
+import StudentOfferingBinder from '../../components/StudentOfferingBinder';
 
 type Offering = {
   id: string;
@@ -48,7 +51,11 @@ function periodLabel(type: string): string {
 }
 
 export default function ExamPlanningPage() {
+  const { user } = useAuth();
+  const isStudent = hasRole(user, 'student');
+  const studentOfferingId = user?.student_offering?.id ?? '';
   const [offeringId, setOfferingId] = useState('');
+  const lockedOfferingId = isStudent ? studentOfferingId : offeringId;
 
   const offerings = useQuery({
     queryKey: ['public-offerings'],
@@ -56,9 +63,10 @@ export default function ExamPlanningPage() {
   });
 
   const exams = useQuery({
-    queryKey: ['public-exams', offeringId],
+    queryKey: ['public-exams', lockedOfferingId],
+    enabled: !isStudent || Boolean(studentOfferingId),
     queryFn: async () => {
-      const params = offeringId ? `?offering=${encodeURIComponent(offeringId)}` : '';
+      const params = lockedOfferingId ? `?offering=${encodeURIComponent(lockedOfferingId)}` : '';
       return (await api.get<{ periods: ApiPeriod[]; exams: ApiExam[] }>(`/api/public/exams${params}`)).data;
     },
   });
@@ -78,8 +86,17 @@ export default function ExamPlanningPage() {
         Consultez les périodes officielles et le planning des contrôles par parcours (versions publiées uniquement).
       </p>
 
+      {isStudent && offerings.data && !studentOfferingId ? (
+        <StudentOfferingBinder offerings={offerings.data} />
+      ) : (
       <div className="mt-6 max-w-sm">
         <Field label="Parcours">
+          {isStudent ? (
+            <p className="rounded-xl border border-[var(--color-line)] bg-[var(--color-foam)] px-3.5 py-2.5 text-sm font-medium text-[var(--color-ink)]">
+              {offeringOptions.find((item) => item.id === studentOfferingId)?.code ?? user?.student_offering?.code ?? 'Filière enregistrée'}
+              {user?.student_offering?.semester ? ` · S${user.student_offering.semester}` : ''}
+            </p>
+          ) : (
           <Select
             value={offeringId}
             onChange={(e) => setOfferingId(e.target.value)}
@@ -92,8 +109,10 @@ export default function ExamPlanningPage() {
               </option>
             ))}
           </Select>
+          )}
         </Field>
       </div>
+      )}
 
       {exams.isPending && <p className="mt-6 text-sm text-slate-500">Chargement du planning…</p>}
       {exams.isError && (

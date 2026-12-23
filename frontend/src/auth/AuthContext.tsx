@@ -23,12 +23,21 @@ export type AssignedRole = {
   department_name: string | null;
 };
 
+export type StudentOffering = {
+  id: string;
+  code: string | null;
+  name: string | null;
+  semester: number;
+  regime?: string;
+};
+
 export type User = {
   id: number;
   name: string;
   email: string;
   active: boolean;
   roles: AssignedRole[];
+  student_offering?: StudentOffering | null;
   demo?: boolean;
 };
 
@@ -55,6 +64,7 @@ function toUser(session: StudentSession | User): User {
     email: session.email,
     active: session.active,
     roles: session.roles,
+    student_offering: 'student_offering' in session ? session.student_offering : undefined,
     demo: 'demo' in session ? session.demo : undefined,
   };
 }

@@ -280,7 +280,7 @@ export default function VersionsPage() {
                 <li key={`${conflict.type}-${conflict.candidate_session_id ?? ''}-${index}`} className="rounded-lg bg-white/70 px-3 py-2">
                   <p className="font-semibold">{conflict.label ?? conflict.type}</p>
                   <p className="mt-1">{conflict.message}</p>
-                  {conflict.period_label && (
+                  {conflict.period_label && conflict.type !== 'group_hierarchy' && (
                     <p className="mt-1 text-xs uppercase tracking-wide text-red-800/80">
                       Plage : {conflict.period_label}
                     </p>
@@ -473,7 +473,7 @@ export default function VersionsPage() {
                 >
                   <p className="font-semibold">{conflict.label ?? conflict.type}</p>
                   <p className="mt-1">{conflict.message}</p>
-                  {conflict.period_label && (
+                  {conflict.period_label && conflict.type !== 'group_hierarchy' && (
                     <p className="mt-1 text-xs text-red-800/80">Plage : {conflict.period_label}</p>
                   )}
                 </li>

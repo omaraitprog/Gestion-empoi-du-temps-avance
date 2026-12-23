@@ -105,3 +105,12 @@ Objectif : démonstration au vice-directeur avec les données pilotes.
 ## Backlog v2 (après le 23/12)
 
 Solveur de génération (`solver/`), flux iCal, e-mails de notification, import CSV, comparaison de versions, journal d'audit détaillé, surveillants d'examens, recherche de salles libres, connexion SSO (option A), séances en alternance de semaines, groupes TP et PFE annexes, gestion des semestres pairs (S2, S4, S6), saisie des 34 parcours.
+
+### Tranche 1 — amorcée (16/12/2026)
+
+| Élément | État |
+|---|---|
+| Solveur : `duree_creneaux`, `en_ligne`, `jours_bloques` auto (DS/rattrapage) | Fait (`SolverProblemBuilder`) |
+| Recherche de salles libres | Fait (`GET /api/rooms/free`, page `/app/salles-libres`, admin et coordinateur) |
+| Export / abonnement iCal | Fait (`GET /api/public/ical`, bouton sur le calendrier) |
+| E-mails, CSV, comparaison de versions, audit, surveillants, SSO, alternance, S pairs, 34 parcours | À faire |

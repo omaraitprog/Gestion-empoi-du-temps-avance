@@ -117,7 +117,7 @@ export default function DashboardPage() {
       {
         to: '/admin/solver',
         title: 'Solver algorithm',
-        description: 'Jeu de placement JSON : calendrier, contraintes et conflits en direct.',
+        description: 'Générer des brouillons d’emploi du temps à partir d’une filière et de ses modules.',
       },
       {
         to: '/app/versions',

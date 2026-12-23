@@ -358,6 +358,10 @@ class ConflictDetectorTest extends TestCase
         self::assertCount(1, $conflicts);
         self::assertSame(ConflictDetector::GROUP_HIERARCHY, $conflicts[0]->type);
         self::assertNull($conflicts[0]->conflictingSessionId);
+        self::assertStringContainsString('promotion', $conflicts[0]->message);
+        self::assertStringContainsString('G1', $conflicts[0]->message);
+        self::assertStringContainsString('déjà inclus', $conflicts[0]->message);
+        self::assertSame([], $conflicts[0]->period);
     }
 
     /** @param array<string, mixed> $overrides */

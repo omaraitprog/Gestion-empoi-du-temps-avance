@@ -106,10 +106,11 @@ class SolverDraftImporter
             throw new RuntimeException('Horaires manquants dans la sortie solveur.');
         }
 
+        $forceOnline = (bool) ($meta['en_ligne'] ?? false);
         $roomSolverId = $placement['salle'] ?? null;
         $roomId = null;
         $mode = TimetableSession::MODE_ONLINE;
-        if ($roomSolverId !== null) {
+        if (! $forceOnline && $roomSolverId !== null) {
             $roomId = $mapping->rooms[(int) $roomSolverId] ?? (int) $roomSolverId;
             $mode = TimetableSession::MODE_ONSITE;
         }

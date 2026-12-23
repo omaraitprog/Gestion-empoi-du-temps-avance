@@ -124,6 +124,10 @@ class SessionController extends Controller
         if ($teachers->count() !== count($data['teacher_ids']) || $teachers->contains(fn (User $teacher) => ! $teacher->hasRole(UserRole::TEACHER))) {
             throw ValidationException::withMessages(['teacher_ids' => 'Tous les enseignants doivent avoir un compte actif avec le rôle enseignant.']);
         }
+        $assignedTeacherIds = $module->teachers()->pluck('users.id');
+        if ($assignedTeacherIds->isNotEmpty() && $teachers->pluck('id')->diff($assignedTeacherIds)->isNotEmpty()) {
+            throw ValidationException::withMessages(['teacher_ids' => 'L’enseignant doit être affecté au module sélectionné.']);
+        }
 
         $room = isset($data['room_id']) ? Room::query()->where('public_id', $data['room_id'])->where('active', true)->first() : null;
         if (isset($data['room_id']) && ! $room) {

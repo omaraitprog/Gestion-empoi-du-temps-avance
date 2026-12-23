@@ -1,6 +1,6 @@
 {
-  "valid_from": "2026-09-01",
-  "valid_to": "2026-12-30",
+  "valid_from": "2027-01-02",
+  "valid_to": "2027-04-15",
   "parametres": {
     "timeout_s": 60,
     "max_creneaux_par_jour": 3

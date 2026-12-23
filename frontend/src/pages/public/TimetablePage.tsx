@@ -9,6 +9,9 @@ import Button from '../../components/ui/Button';
 import FilterTabs from '../../components/ui/FilterTabs';
 import { Field, Select } from '../../components/ui/Field';
 import type { DemoOccurrence } from '../../data/demo';
+import { useAuth } from '../../auth/AuthContext';
+import { hasRole } from '../../lib/roles';
+import StudentOfferingBinder from '../../components/StudentOfferingBinder';
 
 const FILTER_KEY = 'esta_public_filters';
 
@@ -21,9 +24,18 @@ type Offering = {
   groups: { id: string; name: string; kind: string }[];
 };
 
+type Suspension = {
+  id: string;
+  type: string;
+  label: string;
+  start_date: string;
+  end_date: string;
+};
+
 type TimetablePayload = {
   version: { id: string; number: number; effective_from: string | null };
   occurrences: ApiOccurrence[];
+  suspensions?: Suspension[];
 };
 
 type ApiOccurrence = {
@@ -91,6 +103,9 @@ function toDemoOccurrence(item: ApiOccurrence): DemoOccurrence {
 }
 
 export default function TimetablePage() {
+  const { user } = useAuth();
+  const isStudent = hasRole(user, 'student');
+  const studentOfferingId = user?.student_offering?.id ?? '';
   const saved = loadFilters();
   const [offeringId, setOfferingId] = useState(saved.offering ?? '');
   const [group, setGroup] = useState(saved.group ?? '');
@@ -112,6 +127,13 @@ export default function TimetablePage() {
   // Après migrate:fresh les ULID changent — invalider le filtre localStorage obsolète.
   useEffect(() => {
     if (!offerings.data?.length) return;
+    if (isStudent) {
+      if (studentOfferingId) {
+        setOfferingId(studentOfferingId);
+        persist({ offering: studentOfferingId, group, teacher, room });
+      }
+      return;
+    }
     const known = new Set(offerings.data.map((item) => item.id));
     if (offeringId && !known.has(offeringId)) {
       const fallback = offerings.data[0].id;
@@ -127,13 +149,14 @@ export default function TimetablePage() {
       setOfferingId(fallback);
       persist({ offering: fallback, group, teacher, room });
     }
-  }, [offerings.data, offeringId, group, teacher, room]);
+  }, [offerings.data, offeringId, group, teacher, room, isStudent, studentOfferingId]);
 
   const activeOfferingId = useMemo(() => {
+    if (isStudent) return studentOfferingId;
     if (!offerings.data?.length) return '';
     if (offeringId && offerings.data.some((item) => item.id === offeringId)) return offeringId;
     return offerings.data[0].id;
-  }, [offeringId, offerings.data]);
+  }, [offeringId, offerings.data, isStudent, studentOfferingId]);
 
   const selectedOffering = offerings.data?.find((item) => item.id === activeOfferingId) ?? offerings.data?.[0];
 
@@ -158,6 +181,9 @@ export default function TimetablePage() {
     () => (timetable.data?.occurrences ?? []).map(toDemoOccurrence),
     [timetable.data?.occurrences],
   );
+
+  const suspensions = timetable.data?.suspensions ?? [];
+  const coursesSuspended = suspensions.length > 0 && occurrences.length === 0;
 
   const teacherOptions = useMemo(() => {
     const map = new Map<string, TeacherOption>();
@@ -193,6 +219,26 @@ export default function TimetablePage() {
   const activeFilterCount = [group, teacher, room].filter(Boolean).length;
   const isCurrentWeek = formatDate(weekStart) === formatDate(mondayOf());
 
+  if (isStudent && offerings.data && !studentOfferingId) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        <h1 className="text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Emplois du temps</h1>
+        <StudentOfferingBinder offerings={offerings.data} />
+      </div>
+    );
+  }
+
+  if (isStudent && studentOfferingId && offerings.data && !offerings.data.some((item) => item.id === studentOfferingId)) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+        <h1 className="text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Emplois du temps</h1>
+        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          Votre filière ({user?.student_offering?.code ?? 'parcours'}) n’a pas encore de version publiée.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       {/* En-tête compact */}
@@ -214,6 +260,21 @@ export default function TimetablePage() {
               PDF
             </a>
           )}
+          {activeOfferingId && (
+            <a
+              href={`/api/public/ical?${new URLSearchParams({
+                offering: activeOfferingId,
+                from,
+                to,
+                ...(group ? { group } : {}),
+                ...(teacher ? { teacher } : {}),
+                ...(room ? { room } : {}),
+              }).toString()}`}
+              className="inline-flex items-center justify-center rounded-xl border border-[var(--color-line)] bg-white px-3.5 py-2.5 text-sm font-medium text-[var(--color-ink)] shadow-sm transition hover:border-[var(--color-sea)]/40 hover:text-[var(--color-sea)]"
+            >
+              iCal
+            </a>
+          )}
           <Button type="button" variant="secondary" onClick={() => setFiltersOpen((value) => !value)}>
             Filtres{activeFilterCount ? ` (${activeFilterCount})` : ''}
           </Button>
@@ -224,23 +285,31 @@ export default function TimetablePage() {
       <section className="mt-6 rounded-2xl bg-white p-4 shadow-[0_4px_20px_rgba(26,35,50,0.05)] sm:p-5">
         <div className="grid gap-4 lg:grid-cols-[1.2fr_auto] lg:items-end">
           <Field label="Parcours publié">
-            <Select
-              value={activeOfferingId}
-              onChange={(e) => {
-                setOfferingId(e.target.value);
-                setGroup('');
-                setTeacher('');
-                setRoom('');
-                setSelectedId(null);
-                persist({ offering: e.target.value, group: '', teacher: '', room: '' });
-              }}
-            >
-              {(offerings.data ?? []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code} — {item.name} · S{item.semester}
-                </option>
-              ))}
-            </Select>
+            {isStudent ? (
+              <p className="rounded-xl border border-[var(--color-line)] bg-[var(--color-foam)] px-3.5 py-2.5 text-sm font-medium text-[var(--color-ink)]">
+                {selectedOffering
+                  ? `${selectedOffering.code} — ${selectedOffering.name} · S${selectedOffering.semester}`
+                  : 'Filière enregistrée'}
+              </p>
+            ) : (
+              <Select
+                value={activeOfferingId}
+                onChange={(e) => {
+                  setOfferingId(e.target.value);
+                  setGroup('');
+                  setTeacher('');
+                  setRoom('');
+                  setSelectedId(null);
+                  persist({ offering: e.target.value, group: '', teacher: '', room: '' });
+                }}
+              >
+                {(offerings.data ?? []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.code} — {item.name} · S{item.semester}
+                  </option>
+                ))}
+              </Select>
+            )}
           </Field>
 
           <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
@@ -369,6 +438,27 @@ export default function TimetablePage() {
             (`php artisan serve`) puis rechargez la page.
           </p>
         )}
+        {suspensions.length > 0 && (
+          <div className="mt-4 space-y-2" role="status">
+            {suspensions.map((period) => (
+              <div
+                key={period.id}
+                className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+              >
+                <span className="font-semibold">
+                  {period.type === 'ds'
+                    ? 'Semaine de DS'
+                    : period.type === 'retake'
+                      ? 'Semaine de rattrapages'
+                      : period.label}
+                </span>
+                {' — '}
+                {period.label} ({period.start_date} → {period.end_date}). Les cours habituels sont
+                suspendus sur cette période.
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Légende + onglets de vue */}
@@ -402,6 +492,39 @@ export default function TimetablePage() {
           {timetable.isLoading ? (
             <div className="rounded-2xl border border-dashed border-[var(--color-line)] bg-white px-4 py-16 text-center text-sm text-slate-400">
               Chargement de la semaine…
+            </div>
+          ) : coursesSuspended ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-14 text-center">
+              <p className="text-base font-semibold text-amber-950">Aucun cours cette semaine</p>
+              <p className="mx-auto mt-2 max-w-md text-sm text-amber-900/80">
+                La version publiée est bien active, mais les séances récurrentes sont masquées
+                pendant les DS / rattrapages. Naviguez vers une autre semaine (par ex. mi-novembre)
+                ou consultez le planning des DS.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const earliest = suspensions
+                      .map((s) => new Date(`${s.start_date}T00:00:00`))
+                      .sort((a, b) => a.getTime() - b.getTime())[0];
+                    const target = earliest
+                      ? mondayOf(addDays(earliest, -7))
+                      : addDays(weekStart, -7);
+                    setWeekStart(target);
+                    setSelectedId(null);
+                  }}
+                  className="rounded-xl bg-[var(--color-sea)] px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-[var(--color-sea-deep)]"
+                >
+                  Voir une semaine de cours
+                </button>
+                <a
+                  href="/planning-ds"
+                  className="rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-50"
+                >
+                  Planning des DS
+                </a>
+              </div>
             </div>
           ) : view === 'week' ? (
             <div className="overflow-x-auto">

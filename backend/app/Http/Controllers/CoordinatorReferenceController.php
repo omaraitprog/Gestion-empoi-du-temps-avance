@@ -34,7 +34,13 @@ class CoordinatorReferenceController extends Controller
             'academic_years' => AcademicYear::whereHas('annualTracks', fn ($query) => $query->whereIn('annual_tracks.id', $trackIds))->orderByDesc('label')->get(),
             'annual_tracks' => $tracks,
             'groups' => StudentGroup::whereIn('annual_track_id', $trackIds)->with(['parent:id,name'])->orderBy('name')->get(),
-            'modules' => Module::whereHas('annualTracks', fn ($query) => $query->whereIn('annual_tracks.id', $trackIds))->with(['annualTracks' => fn ($query) => $query->whereIn('annual_tracks.id', $trackIds)])->orderBy('title')->get(),
+            'modules' => Module::whereHas('annualTracks', fn ($query) => $query->whereIn('annual_tracks.id', $trackIds))
+                ->with([
+                    'annualTracks' => fn ($query) => $query->whereIn('annual_tracks.id', $trackIds),
+                    'teachers:id,public_id,name',
+                ])
+                ->orderBy('title')
+                ->get(),
             'staff' => User::whereHas('roles', fn ($query) => $query->whereIn('department_id', $departmentIds)->whereIn('role', ['teacher', 'coordinator']))
                 ->with(['roles' => fn ($query) => $query->whereIn('department_id', $departmentIds)->whereIn('role', ['teacher', 'coordinator'])->with('department:id,name')])
                 ->orderBy('name')->get()->map(fn (User $user) => $user->toAuthArray()),

@@ -11,11 +11,14 @@ use App\Http\Controllers\Admin\StudentGroupController;
 use App\Http\Controllers\CoordinatorReferenceController;
 use App\Http\Controllers\PublicApi\AnnouncementController as PublicAnnouncementController;
 use App\Http\Controllers\PublicApi\ExamPlanningController;
+use App\Http\Controllers\PublicApi\FreeRoomController;
+use App\Http\Controllers\PublicApi\IcalController;
 use App\Http\Controllers\PublicApi\OfferingController;
 use App\Http\Controllers\PublicApi\OnlineLinkController;
 use App\Http\Controllers\PublicApi\PdfController;
 use App\Http\Controllers\PublicApi\TimetableController as PublicTimetableController;
 use App\Http\Controllers\Student\AuthController as StudentAuthController;
+use App\Http\Controllers\Student\OfferingController as StudentOfferingController;
 use App\Http\Controllers\Teacher\PlanningController as TeacherPlanningController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\VersionWorkflowController;
@@ -29,6 +32,7 @@ Route::prefix('public')->middleware('throttle:public')->group(function () {
     Route::get('/timetable', [PublicTimetableController::class, 'show']);
     Route::get('/announcements', [PublicAnnouncementController::class, 'index']);
     Route::get('/exams', [ExamPlanningController::class, 'index']);
+    Route::get('/ical', [IcalController::class, 'show']);
     Route::get('/pdf/{offering}/{version}', [PdfController::class, 'download']);
 });
 
@@ -43,6 +47,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('student')->middleware('role:student')->group(function () {
         Route::get('/session', [StudentAuthController::class, 'session']);
         Route::post('/logout', [StudentAuthController::class, 'logout']);
+        Route::post('/offering', [StudentOfferingController::class, 'store']);
         Route::get('/announcements/{announcement}/online-link', [OnlineLinkController::class, 'show']);
     });
     Route::get('/announcements/{announcement}/online-link', [OnlineLinkController::class, 'show'])
@@ -71,6 +76,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{version}/publish', 'publish');
         Route::post('/{version}/reject', 'reject');
     });
+    Route::get('/rooms/free', [FreeRoomController::class, 'index'])->middleware('role:coordinator,admin');
     Route::prefix('calendar-periods')->middleware('role:coordinator,admin')->controller(CalendarPeriodController::class)->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');

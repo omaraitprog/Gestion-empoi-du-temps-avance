@@ -17,6 +17,7 @@ Le proxy Vite relaie `/api`, `/sanctum`, `/login` et `/logout` vers Laravel.
 | Administrateur | `admin@univ.local` | `password` |
 | Coordinateur GI | `coordinateur.gi@uiz.ac.ma` | `password` |
 | Enseignant | `enseignant01@uiz.ac.ma` | `password` |
+| Enseignant GEM | `karim.bennani@uiz.ac.ma` | `password` |
 | Étudiant | `etudiant.demo@edu.uiz.ac.ma` | code OTP (voir log) |
 
 Le code étudiant est envoyé par SMTP. En local avec Mailpit : consulter http://127.0.0.1:8025.
@@ -63,6 +64,7 @@ Le code étudiant est envoyé par SMTP. En local avec Mailpit : consulter http:/
 4. `/app/versions` : publier une version soumise (motif + date d’effet) → PDF régénéré.
 5. `/app/avis/validation` : y compris avis inter-départements.
 6. `/app/periodes` : périodes DS / rattrapages école.
+7. `/admin/solver` : importer `solver/gem_draft_request.json` (ou cliquer **GEM**), puis générer le brouillon de Génie Électrique et Maintenance.
 
 ## Points de contrôle v1
 

@@ -40,11 +40,12 @@ export default function AppShell() {
     links.push(
       { to: '/admin/comptes', label: 'Comptes personnel' },
       { to: '/admin/referentiels', label: 'Référentiels' },
-      { to: '/admin/solver', label: 'Solver algorithm' },
+      { to: '/admin/solver', label: 'Générer brouillons' },
       { to: '/app/seances/nouvelle', label: 'Séances' },
       { to: '/app/versions', label: 'Versions' },
       { to: '/app/avis/validation', label: 'File des avis' },
       { to: '/app/periodes', label: 'Périodes' },
+      { to: '/app/salles-libres', label: 'Salles libres' },
     );
   }
 
@@ -55,6 +56,7 @@ export default function AppShell() {
       { to: '/app/versions', label: 'Versions' },
       { to: '/app/avis/validation', label: 'File des avis' },
       { to: '/app/periodes', label: 'Soutenances' },
+      { to: '/app/salles-libres', label: 'Salles libres' },
       { to: '/app/indisponibilites-departement', label: 'Indisponibilités dép.' },
     );
   }

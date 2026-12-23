@@ -6,6 +6,8 @@ import PageHeader from '../components/ui/PageHeader';
 import FilterTabs from '../components/ui/FilterTabs';
 import CollapsibleList from '../components/ui/CollapsibleList';
 import Button from '../components/ui/Button';
+import { flattenGroupTree, groupTitle } from '../lib/groups';
+import { groupSubtitle, moduleSubtitle, roomTypeLabel, trackLabel } from '../lib/labels';
 
 type Department = { id: number; name: string; active: boolean };
 type Program = {
@@ -51,7 +53,14 @@ type Group = {
   active: boolean;
   parent: { id: number; name: string } | null;
 };
-type Module = { id: number; code: string | null; title: string; active: boolean; annual_tracks: { id: number }[] };
+type Module = {
+  id: number;
+  code: string | null;
+  title: string;
+  active: boolean;
+  annual_tracks: { id: number }[];
+  teachers: { id: number; name: string }[];
+};
 type Room = { id: number; name: string; building: string | null; capacity: number; type: string; active: boolean };
 type Resources = { groups: Group[]; modules: Module[]; rooms: Room[] };
 type EditField = {
@@ -86,6 +95,7 @@ export default function AcademicReferencesPage() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<TabId>('departments');
   const [showForm, setShowForm] = useState(false);
+  const [moduleProgramId, setModuleProgramId] = useState<number | ''>('');
 
   const references = useQuery({
     queryKey: ['admin-academic-references'],
@@ -169,13 +179,23 @@ export default function AcademicReferencesPage() {
     setShowForm(false);
   }
 
+  const selectedModuleProgramId = moduleProgramId || data?.programs[0]?.id || '';
+  const moduleTrackIds = new Set(
+    (data?.annual_tracks ?? [])
+      .filter((track) => track.program_id === selectedModuleProgramId)
+      .map((track) => track.id),
+  );
+  const visibleModules = (resources.data?.modules ?? []).filter((module) =>
+    module.annual_tracks.some((track) => moduleTrackIds.has(track.id)),
+  );
+
   const counts: Record<TabId, number> = {
     departments: data?.departments.length ?? 0,
     programs: data?.programs.length ?? 0,
     years: data?.academic_years.length ?? 0,
     tracks: data?.annual_tracks.length ?? 0,
     groups: resources.data?.groups.length ?? 0,
-    modules: resources.data?.modules.length ?? 0,
+    modules: visibleModules.length,
     rooms: resources.data?.rooms.length ?? 0,
     staff: staff.data?.length ?? 0,
   };
@@ -195,7 +215,13 @@ export default function AcademicReferencesPage() {
     <div>
       <PageHeader
         title="Référentiels"
-        countLabel={`${counts[tab]} ${tabLabels[tab].toLowerCase()} · aperçu limité, déployez pour tout voir.`}
+        countLabel={
+          tab === 'groups'
+            ? `${counts.groups} groupes`
+            : tab === 'modules'
+              ? `${counts.modules} module${counts.modules > 1 ? 's' : ''}`
+              : `${counts[tab]} ${tabLabels[tab].toLowerCase()} · aperçu limité, déployez pour tout voir.`
+        }
         description="Départements, filières, années, parcours, groupes, modules, salles et personnel."
         actions={
           <Button type="button" onClick={() => setShowForm((value) => !value)}>
@@ -551,13 +577,16 @@ export default function AcademicReferencesPage() {
                   </select>
                   <select className={inputClass} name="parent_id" aria-label="Groupe parent">
                     <option value="">Sans parent (promotion)</option>
-                    {resources.data?.groups
-                      .filter((x) => x.active)
-                      .map((x) => (
-                        <option key={x.id} value={x.id}>
-                          {x.name}
-                        </option>
-                      ))}
+                    {flattenGroupTree(
+                      (resources.data?.groups ?? []).filter((x) => x.active),
+                      data.annual_tracks.map((track) => track.id),
+                    ).map(({ group: x }) => (
+                      <option key={x.id} value={x.id}>
+                        {[groupTitle(x.name, x.kind), groupTrackLabel(x.annual_track_id, data.annual_tracks)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </option>
+                    ))}
                   </select>
                   <input className={inputClass} name="name" required placeholder="Nom du groupe" aria-label="Nom du groupe" />
                   <select className={inputClass} name="kind" aria-label="Type">
@@ -572,16 +601,36 @@ export default function AcademicReferencesPage() {
                   </Button>
                 </form>
               )}
-              <CollapsibleList
-                items={resources.data?.groups ?? []}
-                limit={LIST_LIMIT}
-                getKey={(item) => item.id}
-                empty="Aucun groupe."
-                renderItem={(item) => (
+              {(resources.data?.groups ?? []).length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[var(--color-line)] px-4 py-8 text-center text-sm text-slate-400">
+                  Aucun groupe.
+                </p>
+              ) : (
+                <div className="space-y-5">
+                  {data.annual_tracks.map((track) => {
+                    const rows = flattenGroupTree(
+                      (resources.data?.groups ?? []).filter((group) => group.annual_track_id === track.id),
+                      [track.id],
+                    );
+                    if (rows.length === 0) return null;
+                    return (
+                      <section key={track.id}>
+                        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          {trackLabel(track.program.code, track.semester)}
+                          {track.regime === 'arranged' ? ' · Temps aménagé' : ' · Formation initiale'}
+                        </h2>
+                        <ul className="mt-2 divide-y divide-[var(--color-line)]">
+                          {rows.map(({ group: item, depth }) => (
+                            <li key={item.id}>
                   <Row
-                    style={{ paddingLeft: `${groupDepth(item, resources.data?.groups ?? []) * 16}px` }}
-                    title={`${item.name} · ${groupKindLabel(item.kind)}${item.parent ? ` · parent : ${item.parent.name}` : ''}`}
-                    subtitle={item.size === null ? 'Effectif non renseigné' : `${item.size} étudiants`}
+                    style={{ paddingLeft: `${depth * 16}px` }}
+                    title={groupTitle(item.name, item.kind)}
+                    subtitle={groupSubtitle({
+                      kind: item.kind,
+                      parentName: item.parent?.name,
+                      size: item.size,
+                      includeParent: depth === 0,
+                    })}
                     actions={
                       <>
                         <EditButton
@@ -604,9 +653,15 @@ export default function AcademicReferencesPage() {
                               type: 'select',
                               options: [
                                 { value: '', label: 'Aucun parent' },
-                                ...(resources.data?.groups
-                                  .filter((x) => x.id !== item.id)
-                                  .map((x) => ({ value: x.id, label: x.name })) ?? []),
+                                ...flattenGroupTree(
+                                  (resources.data?.groups ?? []).filter((x) => x.id !== item.id),
+                                  data.annual_tracks.map((track) => track.id),
+                                ).map(({ group: x }) => ({
+                                  value: x.id,
+                                  label: [groupTitle(x.name, x.kind), groupTrackLabel(x.annual_track_id, data.annual_tracks)]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                                })),
                               ],
                             },
                             { name: 'name', label: 'Nom', value: item.name },
@@ -635,8 +690,14 @@ export default function AcademicReferencesPage() {
                       </>
                     }
                   />
-                )}
-              />
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
             </>
           )}
 
@@ -650,6 +711,7 @@ export default function AcademicReferencesPage() {
                       code: f.get('code') || null,
                       title: f.get('title'),
                       annual_track_ids: f.getAll('annual_track_ids').map(Number),
+                      teacher_ids: f.getAll('teacher_ids').map(Number),
                     }))
                   }
                 >
@@ -662,28 +724,55 @@ export default function AcademicReferencesPage() {
                       </option>
                     ))}
                   </select>
+                  <select className={inputClass} name="teacher_ids" multiple size={4} aria-label="Enseignants affectés">
+                    {(staff.data ?? [])
+                      .filter((person) => person.active && person.roles.some((role) => role.role === 'teacher'))
+                      .map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {person.name}
+                        </option>
+                      ))}
+                  </select>
                   <Button type="submit" disabled={create.isPending}>
                     Ajouter
                   </Button>
                 </form>
               )}
+              <label className="mb-4 block max-w-md space-y-1.5">
+                <span className="text-sm font-medium text-[var(--color-ink-soft)]">Filière</span>
+                <select
+                  className={inputClass}
+                  aria-label="Filière des modules"
+                  value={selectedModuleProgramId}
+                  onChange={(event) => setModuleProgramId(event.target.value ? Number(event.target.value) : '')}
+                >
+                  {data.programs.map((program) => (
+                    <option key={program.id} value={program.id}>
+                      {program.code} · {program.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <CollapsibleList
-                items={resources.data?.modules ?? []}
+                items={visibleModules}
                 limit={LIST_LIMIT}
                 getKey={(item) => item.id}
-                empty="Aucun module."
+                empty="Aucun module pour cette filière."
                 renderItem={(item) => (
                   <Row
-                    title={
-                      <>
-                        {item.code ? (
-                          <>
-                            <strong>{item.code}</strong> ·{' '}
-                          </>
-                        ) : null}
-                        {item.title}
-                      </>
-                    }
+                    title={item.title}
+                    subtitle={[
+                      moduleSubtitle({
+                        code: item.code,
+                        trackLabels: item.annual_tracks
+                          .map((linked) => data.annual_tracks.find((track) => track.id === linked.id))
+                          .filter((track): track is NonNullable<typeof track> => Boolean(track))
+                          .map((track) => trackLabel(track.program.code, track.semester)),
+                      }),
+                      (item.teachers ?? []).length > 0
+                        ? (item.teachers ?? []).map((teacher) => teacher.name).join(', ')
+                        : 'aucun enseignant affecté',
+                    ].join(' · ')}
                     actions={
                       <>
                         <EditButton
@@ -700,6 +789,15 @@ export default function AcademicReferencesPage() {
                                 value: x.id,
                                 label: `${x.program.code} · S${x.semester} · ${x.academic_year.label}`,
                               })),
+                            },
+                            {
+                              name: 'teacher_ids',
+                              label: 'Enseignants affectés',
+                              value: (item.teachers ?? []).map((teacher) => teacher.id).join(','),
+                              type: 'multi',
+                              options: (staff.data ?? [])
+                                .filter((person) => person.active && person.roles.some((role) => role.role === 'teacher'))
+                                .map((person) => ({ value: person.id, label: person.name })),
                             },
                           ]}
                           busy={edit.isPending}
@@ -754,7 +852,7 @@ export default function AcademicReferencesPage() {
                 renderItem={(item) => (
                   <Row
                     title={`${item.name} · ${item.capacity} places`}
-                    subtitle={`${item.building ?? 'Bâtiment non précisé'} · ${item.type}`}
+                    subtitle={`${item.building ?? 'Bâtiment non précisé'} · ${roomTypeLabel(item.type)}`}
                     actions={
                       <>
                         <EditButton
@@ -917,7 +1015,7 @@ function Row({
     <div style={style} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
       <div className="min-w-0">
         <p className="font-medium text-[var(--color-ink)]">{title}</p>
-        {subtitle ? <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>
@@ -956,23 +1054,9 @@ function StatusButton({ active, busy, onClick }: { active: boolean; busy: boolea
   );
 }
 
-function groupKindLabel(kind: string): string {
-  return (
-    ({ promotion: 'Promotion', section: 'Section', td: 'Groupe TD', tp: 'Groupe TP' } as Record<string, string>)[kind] ??
-    kind
-  );
-}
-
-function groupDepth(group: Group, groups: Group[]): number {
-  let depth = 0;
-  let parentId = group.parent_id;
-  const visited = new Set<number>([group.id]);
-  while (parentId !== null && !visited.has(parentId)) {
-    visited.add(parentId);
-    depth++;
-    parentId = groups.find((item) => item.id === parentId)?.parent_id ?? null;
-  }
-  return depth;
+function groupTrackLabel(trackId: number, tracks: AnnualTrack[]): string | null {
+  const track = tracks.find((item) => item.id === trackId);
+  return track ? trackLabel(track.program.code, track.semester) : null;
 }
 
 function EditButton({

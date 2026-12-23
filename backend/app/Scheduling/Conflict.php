@@ -41,7 +41,7 @@ class Conflict
             ConflictDetector::ROOM => 'Salle',
             ConflictDetector::TEACHER => 'Enseignant',
             ConflictDetector::GROUP => 'Groupe',
-            ConflictDetector::GROUP_HIERARCHY => 'Hiérarchie de groupes',
+            ConflictDetector::GROUP_HIERARCHY => 'Groupes déjà inclus l’un dans l’autre',
             ConflictDetector::UNAVAILABILITY => 'Indisponibilité',
             ConflictDetector::CAPACITY => 'Capacité',
             ConflictDetector::CAPACITY_WARNING => 'Capacité (avertissement)',

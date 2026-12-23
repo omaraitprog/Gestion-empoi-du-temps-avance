@@ -78,7 +78,7 @@ Aucune séance préalable. Cocher **en même temps** :
 - Promotion `GLIN`
 - et `G1` (descendant)
 
-Attendu : conflit **Hiérarchie de groupes** (« parent et descendant »).
+Attendu : conflit **Groupes déjà inclus l’un dans l’autre**, avec les noms des deux groupes cochés et l’indication de celui à décocher.
 
 ### 5. Indisponibilité (`unavailability`)
 

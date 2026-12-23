@@ -14,7 +14,7 @@ class ReferenceResourcesController extends Controller
     {
         return response()->json([
             'groups' => StudentGroup::with(['annualTrack.program:id,code,name', 'parent:id,name'])->orderBy('name')->get(),
-            'modules' => Module::with('annualTracks:id')->orderBy('title')->get(),
+            'modules' => Module::with(['annualTracks:id', 'teachers:id,public_id,name'])->orderBy('title')->get(),
             'rooms' => Room::orderBy('name')->get(),
         ]);
     }

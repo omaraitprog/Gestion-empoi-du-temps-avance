@@ -1,0 +1,63 @@
+{
+  "valid_from": "2027-01-02",
+  "valid_to": "2027-04-15",
+  "parametres": {
+    "timeout_s": 60,
+    "max_creneaux_par_jour": 3
+  },
+  "filieres": [
+    {
+      "program_code": "GEM",
+      "effectif": 30,
+      "modules": [
+        {
+          "module_code": "GEM-ELE101",
+          "charges": [
+            { "type": "cours", "creneaux_par_semaine": 1 },
+            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true },
+            { "type": "tp", "creneaux_par_semaine": 1, "necessite_groupes": true }
+          ],
+          "enseignants": ["karim.bennani@uiz.ac.ma", "omar.fassi@uiz.ac.ma"]
+        },
+        {
+          "module_code": "GEM-MNT101",
+          "charges": [
+            { "type": "cours", "creneaux_par_semaine": 1 },
+            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true },
+            { "type": "tp", "creneaux_par_semaine": 1, "necessite_groupes": true }
+          ],
+          "enseignants": ["youssef.tazi@uiz.ac.ma", "hanae.alaoui@uiz.ac.ma"]
+        },
+        {
+          "module_code": "GEM-AUT101",
+          "charges": [
+            { "type": "cours", "creneaux_par_semaine": 1 },
+            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true }
+          ],
+          "enseignants": ["salma.idrissi@uiz.ac.ma", "omar.fassi@uiz.ac.ma"]
+        },
+        {
+          "module_code": "GEM-LAN101",
+          "charges": [
+            { "type": "cours", "creneaux_par_semaine": 1 },
+            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true }
+          ],
+          "enseignants": ["nadia.cherkaoui@uiz.ac.ma", "hanae.alaoui@uiz.ac.ma"]
+        }
+      ]
+    }
+  ],
+  "salles": [
+    "Amphi 1",
+    "Amphi 2",
+    "Salle 101",
+    "Salle 102",
+    "Salle 103",
+    "Info2",
+    "Info3",
+    "Info4",
+    "Info6"
+  ],
+  "indisponibilites": [],
+  "jours_bloques": []
+}

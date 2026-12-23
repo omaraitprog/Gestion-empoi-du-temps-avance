@@ -11,6 +11,7 @@ import CoordinatorReferencesPage from './pages/CoordinatorReferencesPage';
 import TimetablePage from './pages/public/TimetablePage';
 import AnnouncementsPage from './pages/public/AnnouncementsPage';
 import ExamPlanningPage from './pages/public/ExamPlanningPage';
+import FreeRoomsPage from './pages/public/FreeRoomsPage';
 import StudentLoginPage from './pages/student/StudentLoginPage';
 import TeacherPlanningPage from './pages/teacher/TeacherPlanningPage';
 import UnavailabilityPage from './pages/teacher/UnavailabilityPage';
@@ -96,6 +97,15 @@ export default function App() {
             </RoleRoute>
           }
         />
+        <Route
+          path="/app/salles-libres"
+          element={
+            <RoleRoute roles={['admin', 'coordinator']}>
+              <FreeRoomsPage />
+            </RoleRoute>
+          }
+        />
+        <Route path="/salles-libres" element={<Navigate to="/app/salles-libres" replace />} />
         <Route
           path="/app/indisponibilites-departement"
           element={

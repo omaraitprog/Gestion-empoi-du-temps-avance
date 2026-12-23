@@ -15,7 +15,9 @@ Légende : **[Confirmé]** décidé avec le client · **[Proposé]** recommandat
 - Périodes de DS, de rattrapages et de soutenances.
 - Export PDF.
 
-**Reporté après la v1 [Proposé]** : solveur (v2, dossier `solver/` gelé), flux iCal, e-mails de notification, import CSV, comparaison de versions, audit détaillé, surveillants, recherche de salles libres, intégration SSO avec Moodle.
+**Reporté après la v1 [Proposé]** : e-mails de notification, import CSV, comparaison de versions, audit détaillé, surveillants, intégration SSO avec Moodle, séances en alternance, semestres pairs, saisie des 34 parcours.
+
+**Tranche v2 amorcée [En cours]** : solveur (durée multi-créneaux, séances en ligne, jours bloqués auto), recherche de salles libres, flux iCal.
 
 **Exclu de la v1 [Confirmé]** : PFE et PDF annexes « Groupes TP / PFE ».
 

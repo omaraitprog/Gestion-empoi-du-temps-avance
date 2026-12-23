@@ -62,6 +62,7 @@ class VisitorPublicSeeder extends Seeder
         $this->seedTrackSchedule('GLIN-TA', $admin, $teachers, $rooms, $this->glinTaSchedule());
         $this->seedTrackSchedule('MCD-TA', $admin, $teachers, $rooms, $this->mcdTaSchedule());
         $this->seedTrackSchedule('CDL2', $admin, $teachers, $rooms, $this->cdl2Schedule());
+        Module::syncTeachersFromSessions();
 
         $glinTrack = $this->trackByCode('GLIN');
         if ($glinTrack) {

@@ -17,7 +17,8 @@ class SolverRunner
     {
         $script = (string) config('solver.script');
         $python = (string) config('solver.python');
-        $timeout = (int) config('solver.timeout', 120);
+        $requestedTimeout = (int) ceil((float) ($problem['parametres']['timeout_s'] ?? 60));
+        $timeout = max((int) config('solver.timeout', 120), $requestedTimeout + 30);
 
         if (! is_file($script)) {
             throw new RuntimeException("Script solveur introuvable : {$script}");

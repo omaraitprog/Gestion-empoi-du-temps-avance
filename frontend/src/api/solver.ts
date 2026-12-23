@@ -23,6 +23,17 @@ export type SolverDraftPlacement = {
   online: boolean;
 };
 
+export type SolverDraftConflict = {
+  type: string;
+  label?: string;
+  message: string;
+  period_label?: string;
+  program_code?: string | null;
+  module?: string | null;
+  candidate_session_id?: string;
+  session_id?: string | number | null;
+};
+
 export type SolverDraftResult = {
   statut: string;
   versions: SolverDraftVersion[];
@@ -35,10 +46,13 @@ export type SolverDraftResult = {
     ortools?: string;
   } | null;
   contraintes_bloquees?: string[];
+  conflicts?: SolverDraftConflict[];
 };
 
 export async function generateSolverDrafts(payload: unknown): Promise<SolverDraftResult> {
-  const { data } = await api.post<{ data: SolverDraftResult }>('/api/admin/solver/drafts', payload);
+  const { data } = await api.post<{ data: SolverDraftResult }>('/api/admin/solver/drafts', payload, {
+    timeout: 180_000,
+  });
   return data.data;
 }
 

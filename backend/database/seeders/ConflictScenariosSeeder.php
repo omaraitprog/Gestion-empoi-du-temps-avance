@@ -250,6 +250,8 @@ class ConflictScenariosSeeder extends Seeder
             }
         }
 
+        Module::syncTeachersFromSessions();
+
         $this->command?->info('ConflictScenariosSeeder OK.');
         $this->command?->table(
             ['Cas', 'Comment provocateur'],

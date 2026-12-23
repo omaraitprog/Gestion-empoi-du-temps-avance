@@ -7,5 +7,5 @@ $defaultScript = dirname(base_path())
 return [
     'python' => env('SOLVER_PYTHON', env('PYTHON_PATH', 'python')),
     'script' => env('SOLVER_SCRIPT', $defaultScript),
-    'timeout' => (int) env('SOLVER_TIMEOUT', 120),
+    'timeout' => (int) env('SOLVER_TIMEOUT', 150),
 ];

@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasRole } from '../../lib/roles';
+import { groupKindLabel } from '../../lib/labels';
 import Button from '../../components/ui/Button';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 
@@ -20,6 +21,7 @@ type ModuleRow = {
   code: string | null;
   active: boolean;
   annual_tracks: { id: number }[];
+  teachers?: { id: number; public_id: string; name: string }[];
 };
 
 type GroupRow = {
@@ -63,7 +65,7 @@ const conflictTypeLabels: Record<string, string> = {
   room: 'Salle',
   teacher: 'Enseignant',
   group: 'Groupe',
-  group_hierarchy: 'Hiérarchie de groupes',
+  group_hierarchy: 'Groupes déjà inclus l’un dans l’autre',
   unavailability: 'Indisponibilité',
   capacity: 'Capacité',
   capacity_warning: 'Capacité (avertissement)',
@@ -89,6 +91,8 @@ export default function SessionFormPage() {
   const isCoordinator = hasRole(user, 'coordinator') && !isAdmin;
 
   const [trackPublicId, setTrackPublicId] = useState('');
+  const [modulePublicId, setModulePublicId] = useState('');
+  const [teacherPublicId, setTeacherPublicId] = useState('');
   const [versionId, setVersionId] = useState('');
   const [mode, setMode] = useState<'onsite' | 'online'>('onsite');
   const [recurring, setRecurring] = useState(true);
@@ -153,6 +157,8 @@ export default function SessionFormPage() {
     () => (refs.data?.modules ?? []).filter((module) => module.active && module.annual_tracks.some((track) => track.id === selectedTrackId)),
     [refs.data?.modules, selectedTrackId],
   );
+  const selectedModule = modules.find((module) => module.public_id === modulePublicId) ?? modules[0];
+  const selectedModulePublicId = selectedModule?.public_id ?? '';
   const groups = useMemo(() => {
     const all = (refs.data?.groups ?? []).filter((group) => group.active !== false);
     if (shared && isAdmin) return all;
@@ -171,19 +177,16 @@ export default function SessionFormPage() {
   );
 
   const rooms = useMemo(() => (refs.data?.rooms ?? []).filter((room) => room.active !== false), [refs.data?.rooms]);
-  const teachers = useMemo(
-    () =>
-      (refs.data?.staff ?? []).filter(
-        (person) =>
-          person.active !== false &&
-          person.roles.some((role) => role.role === 'teacher') &&
-          (isAdmin ||
-            person.roles.some(
-              (role) => role.role === 'teacher' && role.department_id === selectedTrack?.program.department_id,
-            )),
-      ),
-    [isAdmin, refs.data?.staff, selectedTrack?.program.department_id],
-  );
+  const teachers = useMemo(() => {
+    const staffByPublicId = new Map((refs.data?.staff ?? []).map((person) => [person.public_id, person]));
+    return (selectedModule?.teachers ?? []).filter((teacher) => {
+      const staff = staffByPublicId.get(teacher.public_id);
+      return staff ? staff.active !== false : true;
+    });
+  }, [refs.data?.staff, selectedModule?.teachers]);
+  const selectedTeacherPublicId = teachers.some((teacher) => teacher.public_id === teacherPublicId)
+    ? teacherPublicId
+    : (teachers[0]?.public_id ?? '');
 
   const activeVersionId = versionId || draftVersions[0]?.id || '';
 
@@ -322,6 +325,8 @@ export default function SessionFormPage() {
               value={selectedTrackPublicId}
               onChange={(e) => {
                 setTrackPublicId(e.target.value);
+                setModulePublicId('');
+                setTeacherPublicId('');
                 setVersionId('');
                 setSelectedGroupIds([]);
                 setChecked(false);
@@ -357,7 +362,18 @@ export default function SessionFormPage() {
             </Select>
           </Field>
           <Field label="Module">
-            <Select name="module_id" required>
+            <Select
+              name="module_id"
+              required
+              value={selectedModulePublicId}
+              onChange={(e) => {
+                setModulePublicId(e.target.value);
+                setTeacherPublicId('');
+                setChecked(false);
+                setSaved(false);
+                setPayload(null);
+              }}
+            >
               {modules.map((module) => (
                 <option key={module.public_id} value={module.public_id}>
                   {module.code ? `${module.code} · ` : ''}
@@ -380,8 +396,26 @@ export default function SessionFormPage() {
               <option value="retake">Rattrapage</option>
             </Select>
           </Field>
-          <Field label="Enseignant">
-            <Select name="teacher_id" required>
+          <Field
+            label="Enseignant"
+            hint={
+              teachers.length === 0
+                ? 'Aucun enseignant n’est affecté à ce module.'
+                : 'Uniquement les enseignants affectés au module sélectionné.'
+            }
+          >
+            <Select
+              name="teacher_id"
+              required
+              value={selectedTeacherPublicId}
+              onChange={(e) => {
+                setTeacherPublicId(e.target.value);
+                setChecked(false);
+                setSaved(false);
+                setPayload(null);
+              }}
+            >
+              {teachers.length === 0 && <option value="">Aucun enseignant pour ce module</option>}
               {teachers.map((teacher) => (
                 <option key={teacher.public_id} value={teacher.public_id}>
                   {teacher.name}
@@ -497,7 +531,7 @@ export default function SessionFormPage() {
                     <span>
                       <span className="font-medium text-[var(--color-ink)]">{group.name}</span>
                       <span className="mt-0.5 block text-xs text-slate-500">
-                        {group.kind}
+                        {groupKindLabel(group.kind)}
                         {group.annual_track?.program?.code ? ` · ${group.annual_track.program.code}` : ''}
                       </span>
                     </span>
@@ -506,7 +540,7 @@ export default function SessionFormPage() {
               })}
             </div>
           )}
-          <p className="text-xs text-slate-500">Cliquez pour sélectionner un ou plusieurs groupes. Un parent et son descendant ne peuvent pas être choisis ensemble.</p>
+          <p className="text-xs text-slate-500">Cliquez pour sélectionner un ou plusieurs groupes. Ne cochez pas un groupe et un de ses sous-groupes en même temps (exemple : la promotion et G1). Le sous-groupe est déjà inclus dans le groupe plus large.</p>
         </div>
         <Field label="Notes">
           <Textarea name="notes" placeholder="Optionnel" />
@@ -532,7 +566,7 @@ export default function SessionFormPage() {
                 >
                   <p className="font-semibold text-red-950">{conflictTitle(conflict)}</p>
                   <p className="mt-1">{conflict.message}</p>
-                  {conflict.period_label && (
+                  {conflict.period_label && conflict.type !== 'group_hierarchy' && (
                     <p className="mt-1 text-xs uppercase tracking-wide text-red-800/80">
                       Plage : {conflict.period_label}
                     </p>

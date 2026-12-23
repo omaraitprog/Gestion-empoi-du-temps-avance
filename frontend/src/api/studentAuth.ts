@@ -10,6 +10,13 @@ export type StudentSession = {
   email: string;
   active: true;
   roles: [{ role: 'student'; department_id: null; department_name: null }];
+  student_offering?: {
+    id: string;
+    code: string | null;
+    name: string | null;
+    semester: number;
+    regime?: string;
+  } | null;
   demo: boolean;
 };
 

@@ -7,6 +7,8 @@ function laravelProxy(): ProxyOptions {
     // 127.0.0.1 évite ECONNREFUSED (localhost → IPv6 ::1 vs IPv4 sous Windows)
     target: 'http://127.0.0.1:8000',
     changeOrigin: true,
+    timeout: 180_000,
+    proxyTimeout: 180_000,
     configure: (proxy) => {
       proxy.on('proxyRes', (proxyRes) => {
         const cookies = proxyRes.headers['set-cookie'];

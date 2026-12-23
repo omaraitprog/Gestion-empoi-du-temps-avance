@@ -12,21 +12,21 @@
       "modules": [
         {
           "module_code": "GLIN-ALG501",
-          "charges": [
-            { "type": "cours", "creneaux_par_semaine": 1 },
-            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true },
-            { "type": "tp", "creneaux_par_semaine": 1, "necessite_groupes": true }
-          ],
-          "enseignants": ["enseignant01@uiz.ac.ma", "enseignant02@uiz.ac.ma"]
-        },
-        {
-          "module_code": "GLIN-BDD501",
-          "charges": [
-            { "type": "cours", "creneaux_par_semaine": 1 },
-            { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true }
-          ],
-          "enseignants": ["enseignant02@uiz.ac.ma", "enseignant03@uiz.ac.ma"]
-        }
+            "charges": [
+              { "type": "cours", "creneaux_par_semaine": 1, "duree_creneaux": 1 },
+              { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true, "duree_creneaux": 1 },
+              { "type": "tp", "creneaux_par_semaine": 1, "necessite_groupes": true, "duree_creneaux": 2 }
+            ],
+            "enseignants": ["enseignant01@uiz.ac.ma", "enseignant02@uiz.ac.ma"]
+          },
+          {
+            "module_code": "GLIN-BDD501",
+            "charges": [
+              { "type": "cours", "creneaux_par_semaine": 1, "en_ligne": true },
+              { "type": "td", "creneaux_par_semaine": 1, "necessite_groupes": true, "duree_creneaux": 1 }
+            ],
+            "enseignants": ["enseignant02@uiz.ac.ma", "enseignant03@uiz.ac.ma"]
+          }
       ]
     },
     {

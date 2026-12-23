@@ -44,6 +44,17 @@ class PilotDataSeeder extends Seeder
             ['code' => 'GLIN-TA', 'name' => 'Génie Informatique — temps aménagé', 'department' => 'GI', 'semester' => 5, 'regime' => 'arranged'],
             ['code' => 'MCD-TA', 'name' => 'Management commercial et digital — temps aménagé', 'department' => 'TM', 'semester' => 5, 'regime' => 'arranged'],
             ['code' => 'CDL2', 'name' => 'Communication et développement local', 'department' => 'TCC', 'semester' => 3, 'regime' => 'initial'],
+            ['code' => 'GA', 'name' => 'Génie Agroalimentaire', 'department' => 'GBI', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'GBM', 'name' => 'Génie Biomédical', 'department' => 'GBI', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'GESA', 'name' => 'Génie Électrique — Systèmes Automatisés', 'department' => 'GE', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'GEM', 'name' => 'Génie Électrique et Maintenance', 'department' => 'GE', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'CDL', 'name' => 'Conception et Développement de Logiciel', 'department' => 'GI', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'ID', 'name' => 'Ingénierie des Données', 'department' => 'GI', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'IGE', 'name' => 'Informatique et Gestion des Entreprises', 'department' => 'GI', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'SRT', 'name' => 'Systèmes, Réseaux et Télécommunications', 'department' => 'GI', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'TM', 'name' => 'Techniques de Management', 'department' => 'TM', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'EDC', 'name' => 'Entrepreneuriat Digital et Communication', 'department' => 'TCC', 'semester' => 1, 'regime' => 'initial'],
+            ['code' => 'MDEU', 'name' => 'Marketing Digital et Expérience Utilisateur', 'department' => 'TCC', 'semester' => 1, 'regime' => 'initial'],
         ];
 
         $tracks = [];
@@ -108,6 +119,72 @@ class PilotDataSeeder extends Seeder
                     ['PROJ301', 'Atelier projet'],
                     ['BDD301', 'Bases de donnees'],
                 ],
+                'GA' => [
+                    ['CHI101', 'Chimie generale'],
+                    ['BIO101', 'Biologie et microbiologie'],
+                    ['TEC101', 'Technologie alimentaire'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'GBM' => [
+                    ['ANA101', 'Anatomie et physiologie'],
+                    ['ELN101', 'Electronique biomedical'],
+                    ['INS101', 'Instrumentation medicale'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'GESA' => [
+                    ['ELE101', 'Electrotechnique'],
+                    ['AUT101', 'Automatismes'],
+                    ['ELN101', 'Electronique'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'GEM' => [
+                    ['ELE101', 'Electrotechnique'],
+                    ['MNT101', 'Maintenance industrielle'],
+                    ['AUT101', 'Automatismes'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'CDL' => [
+                    ['ALG101', 'Algorithmique'],
+                    ['DEV101', 'Developpement logiciel'],
+                    ['BDD101', 'Bases de donnees'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'ID' => [
+                    ['STA101', 'Statistique'],
+                    ['BDD101', 'Bases de donnees'],
+                    ['PYT101', 'Programmation data'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'IGE' => [
+                    ['INF101', 'Informatique de gestion'],
+                    ['CPT101', 'Comptabilite'],
+                    ['BDD101', 'Bases de donnees'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'SRT' => [
+                    ['RES101', 'Reseaux informatiques'],
+                    ['TEL101', 'Telecommunications'],
+                    ['SYS101', 'Systemes'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'TM' => [
+                    ['MGT101', 'Management'],
+                    ['CPT101', 'Comptabilite'],
+                    ['DRT101', 'Droit des affaires'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'EDC' => [
+                    ['ENT101', 'Entrepreneuriat'],
+                    ['COM101', 'Communication digitale'],
+                    ['MKT101', 'Marketing'],
+                    ['LAN101', 'Langues et communication'],
+                ],
+                'MDEU' => [
+                    ['MKT101', 'Marketing digital'],
+                    ['UX101', 'Experience utilisateur'],
+                    ['COM101', 'Communication digitale'],
+                    ['LAN101', 'Langues et communication'],
+                ],
                 default => [
                     ['GEN101', 'Module general'],
                 ],
@@ -159,6 +236,43 @@ class PilotDataSeeder extends Seeder
                 'active' => true,
             ]);
             $user->assignRole(UserRole::TEACHER, $departments[$departmentCode]->id);
+        }
+
+        $geTeachers = [
+            ['email' => 'karim.bennani@uiz.ac.ma', 'name' => 'Karim Bennani'],
+            ['email' => 'salma.idrissi@uiz.ac.ma', 'name' => 'Salma Idrissi'],
+            ['email' => 'youssef.tazi@uiz.ac.ma', 'name' => 'Youssef Tazi'],
+            ['email' => 'nadia.cherkaoui@uiz.ac.ma', 'name' => 'Nadia Cherkaoui'],
+            ['email' => 'omar.fassi@uiz.ac.ma', 'name' => 'Omar Fassi'],
+            ['email' => 'hanae.alaoui@uiz.ac.ma', 'name' => 'Hanae Alaoui'],
+            ['email' => 'mehdi.amrani@uiz.ac.ma', 'name' => 'Mehdi Amrani'],
+        ];
+        foreach ($geTeachers as $definition) {
+            $user = User::firstOrCreate(['email' => $definition['email']], [
+                'name' => $definition['name'],
+                'password' => 'password',
+                'active' => true,
+            ]);
+            $user->assignRole(UserRole::TEACHER, $departments['GE']->id);
+        }
+
+        $moduleTeachers = [
+            'GEM-ELE101' => ['karim.bennani@uiz.ac.ma', 'omar.fassi@uiz.ac.ma'],
+            'GEM-MNT101' => ['youssef.tazi@uiz.ac.ma', 'hanae.alaoui@uiz.ac.ma'],
+            'GEM-AUT101' => ['salma.idrissi@uiz.ac.ma', 'omar.fassi@uiz.ac.ma'],
+            'GEM-LAN101' => ['nadia.cherkaoui@uiz.ac.ma', 'hanae.alaoui@uiz.ac.ma'],
+            'GESA-ELE101' => ['karim.bennani@uiz.ac.ma', 'omar.fassi@uiz.ac.ma'],
+            'GESA-AUT101' => ['salma.idrissi@uiz.ac.ma', 'hanae.alaoui@uiz.ac.ma'],
+            'GESA-ELN101' => ['mehdi.amrani@uiz.ac.ma', 'youssef.tazi@uiz.ac.ma'],
+            'GESA-LAN101' => ['nadia.cherkaoui@uiz.ac.ma', 'hanae.alaoui@uiz.ac.ma'],
+        ];
+        foreach ($moduleTeachers as $moduleCode => $emails) {
+            $module = Module::query()->where('code', $moduleCode)->first();
+            if (! $module) {
+                continue;
+            }
+            $teacherIds = User::query()->whereIn('email', $emails)->pluck('id')->all();
+            $module->teachers()->syncWithoutDetaching($teacherIds);
         }
     }
 }

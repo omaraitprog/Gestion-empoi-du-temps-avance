@@ -36,6 +36,7 @@ class SolverDraftApiTest extends TestCase
             ->assertJsonCount(2, 'data.versions')
             ->assertJsonStructure([
                 'data' => [
+                    'conflicts',
                     'placements' => [
                         [
                             'seance_id',
@@ -50,6 +51,8 @@ class SolverDraftApiTest extends TestCase
                     ],
                 ],
             ]);
+        $this->assertIsArray($response->json('data.conflicts'));
+        $this->assertNotEmpty($response->json('data.conflicts'));
         $this->assertNotEmpty($response->json('data.placements'));
 
         $this->assertSame(
@@ -125,6 +128,72 @@ class SolverDraftApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_builder_passes_duree_en_ligne_and_auto_jours_bloques(): void
+    {
+        $captured = null;
+        $this->mock(SolverRunner::class, function ($mock) use (&$captured) {
+            $mock->shouldReceive('run')->once()->andReturnUsing(function (array $problem) use (&$captured) {
+                $captured = $problem;
+                $roomId = $problem['salles'][0]['id'];
+                $placements = [];
+                foreach (array_values($problem['seances']) as $i => $seance) {
+                    $placements[] = [
+                        'seance_id' => $seance['id'],
+                        'jour' => 'lundi',
+                        'creneau' => 1,
+                        'creneau_num' => 1,
+                        'salle' => ($seance['en_ligne'] ?? false) ? null : $roomId,
+                        'enseignant' => $seance['enseignants_possibles'][0],
+                        'heure_debut' => '08:30',
+                        'heure_fin' => ($seance['duree_creneaux'] ?? 1) >= 2 ? '12:15' : '10:15',
+                    ];
+                }
+
+                return [
+                    'statut' => 'optimal',
+                    'message' => 'Solution optimale trouvée.',
+                    'seances' => $placements,
+                    'contraintes_bloquees' => [],
+                    'meta' => ['temps_s' => 0.1, 'objectif' => 0],
+                ];
+            });
+        });
+
+        $admin = User::query()->where('email', 'admin@univ.local')->firstOrFail();
+        $payload = $this->payload();
+        // Fenêtre = semaine DS du seeder (14–20/12/2026) → tous les jours utiles auto-bloqués.
+        $payload['valid_from'] = '2026-12-14';
+        $payload['valid_to'] = '2026-12-20';
+        $payload['jours_bloques'] = ['dimanche'];
+        $payload['filieres'][0]['modules'][0]['charges'] = [
+            ['type' => 'cours', 'creneaux_par_semaine' => 1, 'duree_creneaux' => 2, 'en_ligne' => true],
+            ['type' => 'td', 'creneaux_par_semaine' => 1, 'necessite_groupes' => true, 'duree_creneaux' => 1],
+        ];
+
+        $this->actingAs($admin)->postJson('/api/admin/solver/drafts', $payload)->assertCreated();
+
+        $this->assertNotNull($captured);
+        $cours = collect($captured['seances'])->firstWhere('type', 'cours');
+        $this->assertNotNull($cours);
+        $this->assertSame(2, $cours['duree_creneaux']);
+        $this->assertTrue($cours['en_ligne']);
+        $this->assertContains('dimanche', $captured['jours_bloques']);
+        foreach (['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'] as $day) {
+            if (in_array($day, $captured['jours'], true)) {
+                $this->assertContains($day, $captured['jours_bloques']);
+            }
+        }
+
+        $onlineSession = TimetableSession::query()
+            ->where('mode', TimetableSession::MODE_ONLINE)
+            ->where('notes', 'Importé depuis le solveur')
+            ->first();
+        $this->assertNotNull($onlineSession);
+        $this->assertNull($onlineSession->room_id);
+        $this->assertSame('08:30', substr((string) $onlineSession->start_time, 0, 5));
+        $this->assertSame('12:15', substr((string) $onlineSession->end_time, 0, 5));
+    }
+
     private function mockRunnerOptimal(): void
     {
         $this->mock(SolverRunner::class, function ($mock) {
@@ -138,7 +207,7 @@ class SolverDraftApiTest extends TestCase
                         'jour' => $jours[$i % count($jours)],
                         'creneau' => 1,
                         'creneau_num' => 1,
-                        'salle' => $roomId,
+                        'salle' => ($seance['en_ligne'] ?? false) ? null : $roomId,
                         'enseignant' => $seance['enseignants_possibles'][0],
                         'heure_debut' => '08:30',
                         'heure_fin' => '10:15',

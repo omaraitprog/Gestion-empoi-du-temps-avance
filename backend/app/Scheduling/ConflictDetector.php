@@ -132,12 +132,25 @@ class ConflictDetector
                 $descendant = in_array((string) $group->id, array_map('strval', $other->ancestorIds), true)
                     ? $other
                     : $group;
+                $parent = $descendant === $other ? $group : $other;
+                $parentName = $this->groupLabel($parent);
+                $childName = $this->groupLabel($descendant);
                 $this->append($conflicts, new Conflict(
                     self::GROUP_HIERARCHY,
                     $descendant->id,
                     null,
-                    $this->candidatePeriod($candidate),
-                    'Un groupe parent et son descendant ne peuvent pas être choisis ensemble.',
+                    [],
+                    sprintf(
+                        'Vous avez coché « %s » et « %s » en même temps. « %s » est déjà inclus dans « %s », donc ces deux groupes ne doivent pas être sélectionnés ensemble. Décochez « %s » si la séance concerne seulement %s, ou décochez « %s » si elle concerne tout %s.',
+                        $parentName,
+                        $childName,
+                        $childName,
+                        $parentName,
+                        $parentName,
+                        $childName,
+                        $childName,
+                        $parentName,
+                    ),
                 ));
             }
         }
@@ -234,6 +247,11 @@ class ConflictDetector
                 ));
             }
         }
+    }
+
+    private function groupLabel(CandidateGroup $group): string
+    {
+        return $group->name !== '' ? $group->name : (string) $group->id;
     }
 
     private function teacherLabel(CandidateSession $candidate, ?CandidateSession $existing, int|string $teacherId): string

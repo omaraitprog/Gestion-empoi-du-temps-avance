@@ -6,6 +6,8 @@ namespace App\Models;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -28,6 +30,7 @@ class User extends Authenticatable
         'email',
         'password',
         'active',
+        'annual_track_id',
     ];
 
     /**
@@ -59,9 +62,19 @@ class User extends Authenticatable
         return $this->hasMany(UserRole::class);
     }
 
+    public function annualTrack(): BelongsTo
+    {
+        return $this->belongsTo(AnnualTrack::class);
+    }
+
     public function teacherUnavailabilities(): HasMany
     {
         return $this->hasMany(TeacherUnavailability::class);
+    }
+
+    public function taughtModules(): BelongsToMany
+    {
+        return $this->belongsToMany(Module::class, 'module_teacher');
     }
 
     public function assignRole(string $role, ?int $departmentId = null): UserRole
@@ -102,7 +115,9 @@ class User extends Authenticatable
      */
     public function toAuthArray(): array
     {
-        $this->loadMissing('roles.department');
+        $this->loadMissing(['roles.department', 'annualTrack.program']);
+
+        $track = $this->annualTrack;
 
         return [
             'id' => $this->id,
@@ -115,6 +130,13 @@ class User extends Authenticatable
                 'department_id' => $assignment->department_id,
                 'department_name' => $assignment->department?->name,
             ])->values(),
+            'student_offering' => $track ? [
+                'id' => $track->public_id,
+                'code' => $track->program?->code,
+                'name' => $track->program?->name,
+                'semester' => $track->semester,
+                'regime' => $track->regime,
+            ] : null,
         ];
     }
 }

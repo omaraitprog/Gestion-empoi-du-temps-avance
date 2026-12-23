@@ -3,13 +3,17 @@
 namespace App\Services\Solver;
 
 use App\Models\AnnualTrack;
+use App\Models\CalendarPeriod;
 use App\Models\Module;
 use App\Models\Program;
 use App\Models\Room;
 use App\Models\ScheduleGrid;
 use App\Models\StudentGroup;
+use App\Models\TeacherUnavailability;
 use App\Models\User;
 use App\Models\UserRole;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -64,12 +68,23 @@ class SolverProblemBuilder
                 ]);
             }
 
-            $track = AnnualTrack::query()
+            $requestedTrackId = isset($filiere['annual_track_id']) ? (int) $filiere['annual_track_id'] : 0;
+            $trackQuery = AnnualTrack::query()
                 ->where('program_id', $program->id)
-                ->where('active', true)
-                ->orderByDesc('academic_year_id')
-                ->orderBy('semester')
-                ->first();
+                ->where('active', true);
+            if ($requestedTrackId > 0) {
+                $track = (clone $trackQuery)->where('id', $requestedTrackId)->first();
+                if (! $track) {
+                    throw ValidationException::withMessages([
+                        "filieres.{$index}.annual_track_id" => "Parcours inconnu ou inactif pour {$code}.",
+                    ]);
+                }
+            } else {
+                $track = $trackQuery
+                    ->orderByDesc('academic_year_id')
+                    ->orderBy('semester')
+                    ->first();
+            }
             if (! $track) {
                 throw ValidationException::withMessages([
                     "filieres.{$index}.program_code" => "Aucun parcours actif pour {$code}.",
@@ -212,7 +227,9 @@ class SolverProblemBuilder
                         continue;
                     }
                     $type = strtolower(trim((string) ($charge['type'] ?? 'cours')));
-                    $count = max(1, (int) ($charge['creneaux_par_semaine'] ?? 1));
+                    $count = max(1, min(6, (int) ($charge['creneaux_par_semaine'] ?? 1)));
+                    $duree = max(1, min(4, (int) ($charge['duree_creneaux'] ?? 1)));
+                    $enLigne = (bool) ($charge['en_ligne'] ?? false);
                     $needsGroups = (bool) ($charge['necessite_groupes'] ?? in_array($type, ['td', 'tp'], true));
 
                     for ($n = 0; $n < $count; $n++) {
@@ -235,7 +252,8 @@ class SolverProblemBuilder
                                     'classe_id' => $promotion->id,
                                     'effectif' => $effectif,
                                     'enseignants_possibles' => $teacherIds,
-                                    'duree_creneaux' => 1,
+                                    'duree_creneaux' => $duree,
+                                    'en_ligne' => $enLigne,
                                     'parallel_key' => $sharedParallelKey ?? "solo-{$sid}",
                                 ];
                                 $mapping->seances[$sid] = [
@@ -245,6 +263,8 @@ class SolverProblemBuilder
                                     'type' => $type,
                                     'group_ids' => $groupIds,
                                     'teacher_ids' => $teacherIds,
+                                    'en_ligne' => $enLigne,
+                                    'duree_creneaux' => $duree,
                                 ];
                             }
                         } else {
@@ -259,7 +279,8 @@ class SolverProblemBuilder
                                 'classe_id' => $promotion->id,
                                 'effectif' => $effectif,
                                 'enseignants_possibles' => $teacherIds,
-                                'duree_creneaux' => 1,
+                                'duree_creneaux' => $duree,
+                                'en_ligne' => $enLigne,
                             ];
                             $mapping->seances[$sid] = [
                                 'track_id' => $track->id,
@@ -268,6 +289,8 @@ class SolverProblemBuilder
                                 'type' => $type,
                                 'group_ids' => $groupIds,
                                 'teacher_ids' => $teacherIds,
+                                'en_ligne' => $enLigne,
+                                'duree_creneaux' => $duree,
                             ];
                         }
                     }
@@ -279,7 +302,17 @@ class SolverProblemBuilder
             throw ValidationException::withMessages(['filieres' => 'Aucune séance à générer à partir des charges.']);
         }
 
-        $indis = $this->resolveIndisponibilites($payload['indisponibilites'] ?? [], $mapping);
+        $indis = array_merge(
+            $this->resolveIndisponibilites($payload['indisponibilites'] ?? [], $mapping),
+            $this->databaseWeeklyIndisponibilites($mapping, $creneaux),
+        );
+        $indis = $this->uniqueIndisponibilites($indis);
+        $joursBloques = $this->resolveJoursBloques(
+            $payload['jours_bloques'] ?? [],
+            $validFrom,
+            $validTo,
+            $jours,
+        );
 
         $problem = [
             'jours' => $jours,
@@ -294,7 +327,7 @@ class SolverProblemBuilder
             'enseignants' => array_values($enseignantsPayload),
             'seances' => $seancesPayload,
             'indisponibilites' => $indis,
-            'jours_bloques' => array_values(array_map('strval', $payload['jours_bloques'] ?? [])),
+            'jours_bloques' => $joursBloques,
             'parametres' => [
                 'max_creneaux_par_jour' => (int) ($params['max_creneaux_par_jour'] ?? 3),
                 'timeout_s' => (float) ($params['timeout_s'] ?? 60),
@@ -303,6 +336,85 @@ class SolverProblemBuilder
         ];
 
         return [$problem, $mapping];
+    }
+
+    /**
+     * Fusionne les jours bloqués explicites avec ceux entièrement couverts par DS/rattrapages
+     * sur la fenêtre de validité (aucune occurrence de cours ne pourrait s’y tenir).
+     *
+     * @param  mixed  $explicit
+     * @param  list<string>  $joursDisponibles
+     * @return list<string>
+     */
+    private function resolveJoursBloques(mixed $explicit, string $validFrom, ?string $validTo, array $joursDisponibles): array
+    {
+        $blocked = [];
+        if (is_array($explicit)) {
+            foreach ($explicit as $day) {
+                $name = strtolower(trim((string) $day));
+                if ($name !== '') {
+                    $blocked[$name] = true;
+                }
+            }
+        }
+
+        $from = Carbon::parse($validFrom)->startOfDay();
+        $to = Carbon::parse($validTo ?: $validFrom)->startOfDay();
+        if ($to->lt($from)) {
+            $to = $from->copy();
+        }
+
+        $suspensionDates = CalendarPeriod::query()
+            ->whereIn('type', [CalendarPeriod::TYPE_DS, CalendarPeriod::TYPE_RETAKE])
+            ->whereDate('start_date', '<=', $to->toDateString())
+            ->whereDate('end_date', '>=', $from->toDateString())
+            ->get()
+            ->flatMap(function (CalendarPeriod $period) use ($from, $to) {
+                $start = Carbon::parse($period->start_date)->max($from)->startOfDay();
+                $end = Carbon::parse($period->end_date)->min($to)->startOfDay();
+                $dates = [];
+                foreach (CarbonPeriod::create($start, $end) as $day) {
+                    $dates[] = $day->toDateString();
+                }
+
+                return $dates;
+            })
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($suspensionDates !== []) {
+            $suspensionSet = array_fill_keys($suspensionDates, true);
+            $nameToIso = array_flip(self::JOURS);
+
+            foreach ($joursDisponibles as $jourName) {
+                $iso = $nameToIso[$jourName] ?? null;
+                if ($iso === null) {
+                    continue;
+                }
+                $datesOfWeekday = [];
+                foreach (CarbonPeriod::create($from, $to) as $day) {
+                    if ((int) $day->dayOfWeekIso === (int) $iso) {
+                        $datesOfWeekday[] = $day->toDateString();
+                    }
+                }
+                if ($datesOfWeekday === []) {
+                    continue;
+                }
+                $allSuspended = true;
+                foreach ($datesOfWeekday as $date) {
+                    if (! isset($suspensionSet[$date])) {
+                        $allSuspended = false;
+                        break;
+                    }
+                }
+                if ($allSuspended) {
+                    $blocked[$jourName] = true;
+                }
+            }
+        }
+
+        return array_keys($blocked);
     }
 
     /**
@@ -504,5 +616,62 @@ class SolverProblemBuilder
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $creneaux
+     * @return list<array<string, mixed>>
+     */
+    private function databaseWeeklyIndisponibilites(SolverMapping $mapping, array $creneaux): array
+    {
+        $teacherIds = array_keys($mapping->teachers);
+        if ($teacherIds === []) {
+            return [];
+        }
+
+        $slots = TeacherUnavailability::query()
+            ->whereIn('user_id', $teacherIds)
+            ->where('kind', TeacherUnavailability::KIND_WEEKLY)
+            ->get();
+
+        $out = [];
+        foreach ($slots as $slot) {
+            $jour = self::JOURS[(int) $slot->weekday] ?? null;
+            if ($jour === null) {
+                continue;
+            }
+            $start = substr((string) $slot->start_time, 0, 5);
+            $end = substr((string) $slot->end_time, 0, 5);
+            foreach ($creneaux as $creneau) {
+                $slotStart = (string) ($creneau['heure_debut'] ?? '');
+                $slotEnd = (string) ($creneau['heure_fin'] ?? '');
+                if ($slotStart < $end && $start < $slotEnd) {
+                    $out[] = [
+                        'enseignant' => (int) $slot->user_id,
+                        'jour' => $jour,
+                        'creneau' => (int) ($creneau['id'] ?? $creneau['num'] ?? 0),
+                        'stricte' => true,
+                        'poids' => 5,
+                    ];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function uniqueIndisponibilites(array $items): array
+    {
+        $unique = [];
+        foreach ($items as $item) {
+            $key = ($item['enseignant'] ?? '').'|'.($item['jour'] ?? '').'|'.($item['creneau'] ?? '');
+            $unique[$key] = $item;
+        }
+
+        return array_values($unique);
     }
 }
